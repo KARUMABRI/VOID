@@ -91,6 +91,12 @@ input.switch:checked:active::before { translate: 14px 0; }
 #toolbar::before { content: ""; position: absolute; inset: 0 12px -10px 0; backdrop-filter: blur(9px); mask: linear-gradient(#000 45%, transparent); pointer-events: none; }
 #page:has(#view-room:not([hidden])) #toolbar::before { display: none; }
 #toolbar button { position: relative; }
+#update { display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 7px; font-variant-numeric: tabular-nums; }
+#update:disabled { opacity: 1; }
+#update.looking .icon { animation: spin 1s linear infinite; }
+#update-label:not(:empty) { padding-right: 6px; }
+#toolbar #update.ready { background: var(--accent); color: #fff; font-weight: 600; margin-left: 4px; }
+#toolbar #update.ready:hover { background: var(--accent-hover); }
 #views { flex: 1; min-height: 0; position: relative; }
 #views > section { position: absolute; inset: 0; }
 #views > .scroll { top: -48px; }

@@ -35,7 +35,7 @@ npm version 2.3.1 -m "VOID %s"
 git push --follow-tags
 ```
 
-O GitHub monta o instalador, testa a instalação por cima da versão anterior e publica. Quem tem o VOID recebe a versão nova em até meia hora com o app aberto, e ela entra quando o app fecha.
+O GitHub monta o instalador, testa a instalação por cima da versão anterior e publica. Quem tem o VOID recebe a versão nova em até meia hora com o app aberto, e ela entra quando o app fecha. O botão no topo do app procura na hora.
 
 ## Onde está cada coisa
 
