@@ -7,7 +7,7 @@
   "private": true,
   "main": "src/main/main.js",
   "scripts": {
-    "native": "C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe /nologo /optimize /platform:x64 /out:bin\\audiocap.exe native\\audiocap.cs && C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe /nologo /optimize /platform:x64 /out:bin\\gamewatch.exe native\\gamewatch.cs",
+    "native": "node native/build.js",
     "start": "electron .",
     "test": "node test/run.js",
     "dist": "npm run native && electron-builder --win"
