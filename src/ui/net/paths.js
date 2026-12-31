@@ -6,12 +6,23 @@ import { prefs } from '../prefs.js';
 const Native = window.RTCPeerConnection;
 const FOUNDATION = '90';
 
+const count = (tally, c) => { const [, kind] = / typ (\w+)/.exec(c?.candidate ?? '') ?? []; if (kind) tally[kind] = (tally[kind] ?? 0) + 1; };
+
 class Connection extends Native {
   #ports = new Set();
+  mine = {};        // ways in, counted by kind, for the report
+  theirs = {};
+  reached = 'new';
 
   constructor(...args) {
     super(...args);
-    this.addEventListener('icecandidate', ({ candidate }) => { if (candidate?.type === 'host') this.#open(candidate); });
+    this.addEventListener('icecandidate', ({ candidate }) => { count(this.mine, candidate); if (candidate?.type === 'host') this.#open(candidate); });
+    this.addEventListener('iceconnectionstatechange', () => { if (this.iceConnectionState !== 'closed') this.reached = this.iceConnectionState; });
+  }
+
+  addIceCandidate(candidate, ...rest) {
+    count(this.theirs, candidate);
+    return super.addIceCandidate(candidate, ...rest);
   }
 
   async #open(host) {

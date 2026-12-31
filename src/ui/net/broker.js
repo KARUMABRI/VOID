@@ -1,19 +1,19 @@
 /* The PeerJS broker only introduces PCs to each other. Everything after that is
    encrypted and goes straight between them. */
 import './paths.js';
+import { follow, forget } from './report.js';
 
 export const RTC = {
-  iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }],
-  bundlePolicy: 'max-bundle',
+  iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }],
 };
-const DIAL_TIMEOUT = 15000;
+const BROKER_TIMEOUT = 15000;
 
 // Resolves to a Peer, or to null when someone else is using the id.
 export function openPeer(id) {
   return new Promise((resolve, reject) => {
     const peer = new window.Peer(id, { config: RTC });
     const settle = (fn, value) => { clearTimeout(timer); peer.off('error', onError); fn(value); };
-    const timer = setTimeout(() => { settle(reject, new Error('timeout')); peer.destroy(); }, DIAL_TIMEOUT);
+    const timer = setTimeout(() => { settle(reject, new Error('timeout')); peer.destroy(); }, BROKER_TIMEOUT);
     function onError(e) {
       if (e.type === 'unavailable-id') settle(resolve, null); else settle(reject, e);
       peer.destroy();
@@ -48,36 +48,56 @@ export function keepPeer(peer) {
   };
 }
 
-// onBlocked: the other PC is there, but no direct line could be made.
-function giveUpUnopened(conn, isThere, onBlocked) {
-  let opened = false;
-  conn.on('open', () => { opened = true; });
-  setTimeout(() => {
-    if (opened || conn.open) return;
-    conn.close();
-    if (isThere()) onBlocked();
-  }, DIAL_TIMEOUT);
+/* Opening a line can take long when the internet is slow or loses packets, and
+   giving up early means starting from nothing. So attempts are left alone, new
+   ones are made meanwhile, and the first to open wins. */
+const WARN = 20000;     // tell people it isn't working, but keep trying
+const PATIENCE = 45000;
+
+// onBlocked: the other PC is there, but no direct line could be made so far.
+function waitFor(conn, what, { isThere = () => true, onBlocked, onEnd = () => {} }) {
+  const finish = follow(conn, what);
+  const waiting = () => !conn.open && !conn.over;
+  const warn = setTimeout(() => { if (waiting() && isThere()) onBlocked(); }, WARN);
+  const giveUp = setTimeout(() => { if (waiting()) { finish('NÃO LIGOU'); conn.close(); } end(); }, PATIENCE);
+  function end() { clearTimeout(warn); clearTimeout(giveUp); conn.over = true; onEnd(); }
+  conn.on('open', end);
+  return { end, finish };
 }
 
-// Calls another id. One attempt at a time per id; unanswered ones are released.
-const dialing = new Set();
-export function dial(peer, id, setup, onBlocked = () => {}) {
-  if (!peer.open || dialing.has(id)) return;
+// Calls another id.
+const calling = new Map(); // id -> attempts that haven't opened yet
+export function dial(peer, id, setup, { what, onBlocked = () => {} }) {
+  if (!peer.open) return;
   const conn = peer.connect(id, { serialization: 'json', reliable: true });
   if (!conn) return;
-  dialing.add(id);
-  const free = () => dialing.delete(id);
-  conn.on('open', free);
+  const others = calling.get(id) ?? calling.set(id, new Set()).get(id);
+  others.add(conn);
   let missing = false;
-  const onError = (e) => { if (e.type === 'peer-unavailable' && e.message.endsWith(` ${id}`)) missing = true; };
+  const onError = (e) => { // the broker says nobody is using that id
+    if (e.type !== 'peer-unavailable' || !e.message.endsWith(` ${id}`) || conn.open) return;
+    missing = true;
+    forget(conn);
+    end();
+    conn.close();
+  };
   peer.on('error', onError);
-  giveUpUnopened(conn, () => !missing && peer.open, onBlocked);
-  setTimeout(() => { free(); peer.off('error', onError); }, DIAL_TIMEOUT);
+  const { end, finish } = waitFor(conn, `${what}, eu chamei`, {
+    isThere: () => !missing && peer.open,
+    onBlocked,
+    onEnd() {
+      peer.off('error', onError);
+      others.delete(conn);
+      if (!others.size && calling.get(id) === others) calling.delete(id);
+    },
+  });
+  conn.on('open', () => { for (const other of [...others]) { other.stop(); other.close(); } });
+  conn.stop = () => { finish('outra tentativa ligou antes'); end(); };
   setup(conn);
 }
 
-export function onIncoming(peer, setup, onBlocked = () => {}) {
-  peer.on('connection', (conn) => { giveUpUnopened(conn, () => true, () => onBlocked(conn)); setup(conn); });
+export function onIncoming(peer, setup, { what, onBlocked = () => {} }) {
+  peer.on('connection', (conn) => { waitFor(conn, `${what}, me chamaram`, { onBlocked: () => onBlocked(conn) }); setup(conn); });
 }
 
 // Messages are handled strictly one after the other.

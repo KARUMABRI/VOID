@@ -4,6 +4,8 @@ import { state, onRender } from '../state.js';
 import { prefs, setPref } from '../prefs.js';
 import { RTC } from '../net/broker.js';
 import { lookAtNetwork } from '../net/paths.js';
+import { reportLines } from '../net/report.js';
+import { reachable } from '../net/friends.js';
 
 const WORDS = {
   easy: ['Boa', 'Sua internet aceita ligação direta. Se um amigo não conseguir entrar, veja o resultado no PC dele.'],
@@ -32,6 +34,15 @@ async function look() {
   $('n-look').disabled = false;
 }
 
+async function copyReport() {
+  const lines = reportLines();
+  await window.desktop.copy([`VOID ${await window.desktop.version()}`, `Internet: ${$('n-result').textContent}. ${$('n-hint').textContent}`,
+    `Servidor que apresenta: ${reachable() ? 'ligado' : 'sem resposta'}`, 'Tentativas:', ...(lines.length ? lines : ['nenhuma ainda'])].join('\n'));
+  $('n-copy').textContent = 'Copiado';
+  setTimeout(() => { $('n-copy').textContent = 'Copiar relatório'; }, 1500);
+}
+
+$('n-copy').onclick = copyReport;
 $('n-look').onclick = look;
 $('n-router').onchange = () => { setPref('router', $('n-router').checked); look(); };
 onRender(() => {

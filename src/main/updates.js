@@ -41,6 +41,7 @@ module.exports = function updates({ toWindow, isBusy }) {
   updater = require('electron-updater').autoUpdater;
   if (testFeed) { updater.updateConfigPath = testFeed; updater.forceDevUpdateConfig = true; }
   updater.autoDownload = false;
+  updater.allowPrerelease = false; // a test version moves on to the next public one
   updater.autoInstallOnAppQuit = !testCopy;
   updater.on('error', () => {}); // look() handles it
   updater.on('download-progress', (p) => {

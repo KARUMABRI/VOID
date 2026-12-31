@@ -28,8 +28,8 @@ export async function join(rawCode, { mine = false, open = false } = {}) {
     const from = Number(conn.peer.slice(prefix.length));
     if (conn.peer.startsWith(prefix) && Number.isInteger(from) && from >= 0 && from < SEATS) setup(room, from, conn);
     else conn.close();
-  }, () => cannotReach(room));
-  const call = (s) => { if (!members.has(s)) dial(peer, prefix + s, (conn) => setup(room, s, conn), () => cannotReach(room)); };
+  }, { what: 'sala', onBlocked: () => cannotReach(room) });
+  const call = (s) => { if (!members.has(s)) dial(peer, prefix + s, (conn) => setup(room, s, conn), { what: 'sala', onBlocked: () => cannotReach(room) }); };
   for (let s = 0; s < SEATS; s++) if (s !== seat) call(s);
   // Later on, the higher seat is the one that calls again after a dropout.
   const timer = setInterval(() => { for (let s = 0; s < seat; s++) call(s); }, RECALL);

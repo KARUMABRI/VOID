@@ -8,7 +8,7 @@ import { online, handle, SESSION, DEFAULT_COLOR } from './contact.js';
 import { identity, codeOf, verify } from './identity.js';
 import { profile, wholeProfile, cleanName, cleanColor, whenProfileArrives } from './profile.js';
 
-const CALL_EVERY = 45000;
+const CALL_EVERY = 20000;
 const MAX_REQUESTS = 20;
 const CODE = /^[a-z2-9]{4}(-[a-z2-9]{4}){3}$/;
 
@@ -78,7 +78,7 @@ export const reachable = () => !!peer?.open;
 async function call(code) {
   if (!peer || online.has(code)) return;
   const id = await address(code);
-  dial(peer, id, (conn) => setup(conn, code), () => { blocked.add(code); changed(); });
+  dial(peer, id, (conn) => setup(conn, code), { what: 'amigo', onBlocked() { if (!online.has(code)) { blocked.add(code); changed(); } } });
 }
 function callEveryone() {
   for (const code of friends.keys()) call(code);
@@ -91,7 +91,7 @@ export async function start() {
     if (!peer) await new Promise((r) => setTimeout(r, 4000));
   }
   keepPeer(peer);
-  onIncoming(peer, (conn) => setup(conn, null));
+  onIncoming(peer, (conn) => setup(conn, null), { what: 'amigo' });
   peer.on('open', () => { callEveryone(); changed(); });
   peer.on('disconnected', changed);
   callEveryone();
