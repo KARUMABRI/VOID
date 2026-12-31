@@ -1,5 +1,6 @@
 /* The PeerJS broker only introduces PCs to each other. Everything after that is
    encrypted and goes straight between them. */
+import './paths.js';
 
 export const RTC = {
   iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }],
@@ -47,24 +48,36 @@ export function keepPeer(peer) {
   };
 }
 
-const giveUpUnopened = (conn) => setTimeout(() => { if (!conn.open) conn.close(); }, DIAL_TIMEOUT);
+// onBlocked: the other PC is there, but no direct line could be made.
+function giveUpUnopened(conn, isThere, onBlocked) {
+  let opened = false;
+  conn.on('open', () => { opened = true; });
+  setTimeout(() => {
+    if (opened || conn.open) return;
+    conn.close();
+    if (isThere()) onBlocked();
+  }, DIAL_TIMEOUT);
+}
 
 // Calls another id. One attempt at a time per id; unanswered ones are released.
 const dialing = new Set();
-export function dial(peer, id, setup) {
+export function dial(peer, id, setup, onBlocked = () => {}) {
   if (!peer.open || dialing.has(id)) return;
   const conn = peer.connect(id, { serialization: 'json', reliable: true });
   if (!conn) return;
   dialing.add(id);
   const free = () => dialing.delete(id);
   conn.on('open', free);
-  setTimeout(free, DIAL_TIMEOUT);
-  giveUpUnopened(conn);
+  let missing = false;
+  const onError = (e) => { if (e.type === 'peer-unavailable' && e.message.endsWith(` ${id}`)) missing = true; };
+  peer.on('error', onError);
+  giveUpUnopened(conn, () => !missing && peer.open, onBlocked);
+  setTimeout(() => { free(); peer.off('error', onError); }, DIAL_TIMEOUT);
   setup(conn);
 }
 
-export function onIncoming(peer, setup) {
-  peer.on('connection', (conn) => { giveUpUnopened(conn); setup(conn); });
+export function onIncoming(peer, setup, onBlocked = () => {}) {
+  peer.on('connection', (conn) => { giveUpUnopened(conn, () => true, () => onBlocked(conn)); setup(conn); });
 }
 
 // Messages are handled strictly one after the other.

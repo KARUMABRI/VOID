@@ -6,7 +6,7 @@ const path = require('path');
 const run = (name) => new Promise((resolve) => {
   spawn(process.execPath, [path.join(__dirname, `${name}.test.js`)], { stdio: 'inherit' }).on('exit', (code) => resolve(code === 0));
 });
-const waiting = ['stream', 'look', 'friends', 'files', 'open-room', 'update', 'sounds'], results = [];
+const waiting = ['stream', 'look', 'friends', 'files', 'open-room', 'update', 'sounds', 'paths'], results = [];
 const worker = async () => { while (waiting.length) results.push(await run(waiting.shift())); };
 Promise.all(Array.from({ length: 4 }, worker)).then(() => {
   const ok = results.every(Boolean);

@@ -63,6 +63,7 @@ else app.whenReady().then(() => {
   require('./files')(context);
   const audio = require('./audio')(context);
   require('./games')(context);
+  require('./router')(app);
   require('./updates')({ ...context, isBusy });
 
   app.on('second-instance', () => show(window));

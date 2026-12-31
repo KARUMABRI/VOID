@@ -98,7 +98,9 @@ function layOut() {
   for (const [c, tile] of tiles) { tile.classList.toggle('big', state.focus === c); updateTile(tile, c, list.length); }
   stage.querySelector('.empty')?.remove();
   if (state.room && !list.length && !state.share) {
-    stage.append(el('div', { className: 'empty' }, ...(members.size
+    stage.append(el('div', { className: 'empty' }, ...(state.room.blocked
+      ? [el('h2', { textContent: 'Tem alguém aqui, mas não consegui ligar vocês' }), 'A internet de um dos dois não deixou os PCs se ligarem direto. Abram Ajustes e vejam Conexão, nos dois PCs. O VOID continua tentando.']
+      : members.size
       ? [el('h2', { textContent: 'Ninguém está mostrando a tela' }), 'Quando alguém começar, a tela aparece aqui.']
       : [el('h2', { textContent: 'Só você por enquanto' }), state.room?.open ? 'Seus amigos já veem a sala e podem entrar. Para os outros, mande o código no Discord.' : 'Copie o código e mande no Discord, ou chame alguém pela aba Amigos.'])));
   }
@@ -108,7 +110,7 @@ let shape = null;
 function renderStage() {
   const list = live();
   if (!list.includes(state.focus) || list.length < 2) state.focus = null;
-  const now = [state.room?.code, state.room?.open, state.focus?.key, !!state.share, members.size > 0, ...list.map((c) => `${c.key}/${c.session}`)].join();
+  const now = [state.room?.code, state.room?.open, state.room?.blocked, state.focus?.key, !!state.share, members.size > 0, ...list.map((c) => `${c.key}/${c.session}`)].join();
   if (now === shape) { for (const [c, tile] of tiles) updateTile(tile, c, list.length); return; }
   shape = now;
   if (state.view === 'room' && state.room) morph(layOut); else layOut();

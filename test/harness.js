@@ -7,9 +7,10 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const OUT = process.env.VOID_SHOTS || path.join(os.tmpdir(), 'void-test');
-const MODULES = ['state.js', 'prefs.js', 'net/clips.js', 'net/broker.js', 'net/contact.js', 'net/room.js', 'net/open-room.js', 'net/stream.js', 'net/files.js', 'net/friends.js', 'net/profile.js', 'net/identity.js', 'views/sounds.js'];
+const MODULES = ['state.js', 'prefs.js', 'net/clips.js', 'net/broker.js', 'net/contact.js', 'net/paths.js', 'net/room.js', 'net/open-room.js', 'net/stream.js', 'net/files.js', 'net/friends.js', 'net/profile.js', 'net/identity.js', 'views/sounds.js'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const opened = [];
+process.env.VOID_ROUTER ??= 'off'; // never touch the real router
 
 async function open(name, port, { data = fs.mkdtempSync(path.join(os.tmpdir(), 'void-')), command, modules = true } = {}) {
   const [exe, ...args] = command ?? (process.env.VOID_EXE ? [process.env.VOID_EXE] : [path.join(ROOT, 'node_modules/electron/dist/electron.exe'), ROOT]);

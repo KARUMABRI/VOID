@@ -248,7 +248,7 @@ input.switch:checked:active::before { translate: 14px 0; }
 input[type=color] { width: 46px; height: 30px; padding: 3px; border-radius: 999px; cursor: pointer; background: var(--fill); }
 input[type=color]::-webkit-color-swatch { border: 0; border-radius: 999px; }
 input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
-#p-status, .fields > .hint, #s-autoplay-hint { padding: 0 18px; min-height: 21px; }
+#p-status, .fields > .hint, #s-autoplay-hint, #n-hint { padding: 0 18px; min-height: 21px; }
 .fields > .hint, #s-autoplay-hint { font-size: 12.5px; margin-top: -4px; }
 #version { font-size: 12.5px; }
 @media (max-width: 940px) { #profile-body { grid-template-columns: minmax(0, 420px); } }

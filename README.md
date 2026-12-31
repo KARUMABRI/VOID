@@ -8,6 +8,7 @@ App para Windows que mostra a tela e o som do PC para os amigos, com conexão di
 - Sala visível para os amigos, que entram sem código (opcional)
 - Cor, fundo e tamanho do app à sua escolha, com controle da reprodução automática
 - Envio de arquivos direto para um amigo
+- Teste da conexão direta e pedido de caminho ao roteador (UPnP), que dá para desligar em Ajustes
 - Atualização automática
 
 ## Baixar

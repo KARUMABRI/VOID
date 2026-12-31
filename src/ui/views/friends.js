@@ -5,7 +5,7 @@ import { syncList } from '../motion.js';
 import { DEFAULT_COLOR, online } from '../net/contact.js';
 import { identity } from '../net/identity.js';
 import { roomText, canEnter } from '../net/open-room.js';
-import { friends, requests, ask, acceptRequest, refuseRequest, removeFriend, normalCode, invite, onFriendNews, reachable } from '../net/friends.js';
+import { friends, blocked, requests, ask, acceptRequest, refuseRequest, removeFriend, normalCode, invite, onFriendNews, reachable } from '../net/friends.js';
 import { looks, summary } from './person.js';
 import { openPerson, isInRoom } from './dialog.js';
 import { enter, createRoom } from './home.js';
@@ -49,8 +49,8 @@ function render() {
     (c) => (canEnter(c) ? [button('Entrar na sala', () => enter(c.room.code), 'primary')] : isInRoom(c.code) ? [] : [button('Chamar para a sala', () => inviteFriend(c.code))]),
     (c) => [isInRoom(c.code), canEnter(c) && c.room]);
   group('offline', accepted.filter((f) => !online.has(f.code)),
-    (f) => { const t = f.lastSeen && elapsed(f.lastSeen); return t ? `Visto há ${t}` : 'Visto agora há pouco'; }, () => []);
-  group('asked', list.filter((f) => f.status === 'asked'), () => 'O pedido chega quando a pessoa abrir o VOID',
+    (f) => { if (blocked.has(f.code)) return 'A ligação direta falhou. Vejam Conexão em Ajustes, nos dois PCs'; const t = f.lastSeen && elapsed(f.lastSeen); return t ? `Visto há ${t}` : 'Visto agora há pouco'; }, () => []);
+  group('asked', list.filter((f) => f.status === 'asked'), (f) => (blocked.has(f.code) ? 'O VOID dessa pessoa está aberto, mas a ligação direta falhou. Vejam Conexão em Ajustes, nos dois PCs' : 'O pedido chega quando a pessoa abrir o VOID'),
     (f) => [button('Cancelar pedido', () => removeFriend(f.code))]);
   $('no-friends').hidden = friends.size + requests.size > 0;
   $('presence').textContent = reachable() ? 'Seus amigos veem você online.' : 'Conectando para achar seus amigos…';

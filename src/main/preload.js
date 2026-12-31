@@ -6,6 +6,9 @@ contextBridge.exposeInMainWorld('desktop', {
   startAudio: (mode, id) => ipcRenderer.invoke('audio-start', mode, id),
   stopAudio: () => ipcRenderer.invoke('audio-stop'),
   sharing: (on) => ipcRenderer.invoke('sharing', on),
+  openPath: (port, address) => ipcRenderer.invoke('path-open', port, address),
+  closePath: (port) => ipcRenderer.invoke('path-close', port),
+  lookForPath: () => ipcRenderer.invoke('path-look'),
   zoom: (factor) => webFrame.setZoomFactor(factor),
   copy: (text) => ipcRenderer.invoke('copy', text),
   onGame: (fn) => {

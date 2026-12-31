@@ -14,6 +14,7 @@ const CODE = /^[a-z2-9]{4}(-[a-z2-9]{4}){3}$/;
 
 export const friends = new Map();  // code -> { code, status: 'friend' | 'asked', name, color, bio, avatar, lastSeen }
 export const requests = new Map(); // code -> { code, name, color }
+export const blocked = new Set();  // codes: they are there, but no direct line could be made
 const strangers = new Map();       // code -> conn: verified, but not friends (yet)
 
 try { for (const f of JSON.parse(localStorage.friends || '[]')) friends.set(f.code, f); } catch { /* empty list */ }
@@ -77,7 +78,7 @@ export const reachable = () => !!peer?.open;
 async function call(code) {
   if (!peer || online.has(code)) return;
   const id = await address(code);
-  dial(peer, id, (conn) => setup(conn, code));
+  dial(peer, id, (conn) => setup(conn, code), () => { blocked.add(code); changed(); });
 }
 function callEveryone() {
   for (const code of friends.keys()) call(code);
@@ -120,6 +121,7 @@ function setup(conn, expected) {
         && await verify(pub, statement(conn, nonce, claimed), String(m.signature));
       if (!valid) { conn.close(); return; }
       code = claimed;
+      blocked.delete(code);
       greet(code, conn, session);
     }
   }

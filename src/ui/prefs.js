@@ -13,12 +13,12 @@ const isSwitch = (v) => typeof v === 'boolean';
 const VALID = {
   theme: (v) => v === 'own' || Object.hasOwn(THEMES, v), hue: between(0, 360), strength: between(0, 1.6),
   background: oneOf('glow', 'plain', 'banner'), blur: isSwitch, motion: isSwitch, size: oneOf(90, 100, 110, 125),
-  autoplay: oneOf('always', 'hover', 'never'), pauseAway: isSwitch,
+  autoplay: oneOf('always', 'hover', 'never'), pauseAway: isSwitch, router: isSwitch,
 };
 
 const DEFAULTS = {
   theme: 'moss', hue: 235, strength: 1, background: 'glow', blur: true, motion: true, size: 100,
-  autoplay: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'hover' : 'always', pauseAway: true,
+  autoplay: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'hover' : 'always', pauseAway: true, router: true,
 };
 export const prefs = { ...DEFAULTS };
 try {
