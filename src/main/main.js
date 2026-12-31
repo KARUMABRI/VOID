@@ -1,4 +1,5 @@
 const { app, BrowserWindow, clipboard, ipcMain, powerSaveBlocker } = require('electron');
+const { spawn } = require('child_process');
 const path = require('path');
 
 require('./data-folder')(app);
@@ -38,12 +39,18 @@ function show(window) {
   window.focus();
 }
 
+// Minimized during a game, the app must keep capturing at full speed.
+function steadyClock(on) {
+  spawn(tool('steady.exe'), [String(process.pid), on ? 'on' : 'off'], { windowsHide: true, stdio: 'ignore' }).on('error', () => {});
+}
+
 function handleWindowRequests(window) {
   let blocker = null, busy = false;
   ipcMain.handle('copy', (_e, text) => clipboard.writeText(String(text)));
   ipcMain.handle('attention', () => { if (!window.isFocused()) window.flashFrame(true); });
   ipcMain.handle('show-window', () => show(window));
   ipcMain.handle('sharing', (_e, on) => {
+    steadyClock(!!on);
     if (on && blocker === null) blocker = powerSaveBlocker.start('prevent-display-sleep');
     if (!on && blocker !== null) { powerSaveBlocker.stop(blocker); blocker = null; }
   });
