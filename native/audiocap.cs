@@ -3,8 +3,9 @@
 //
 //   audiocap --exclude-names Discord,DiscordPTB --exclude-pid 1234   everything else
 //   audiocap --window 65552                                          one window's app
+//   audiocap --only-names Spotify                                    those programs
 //
-// Exits when stdin closes, so it never outlives the app.
+// A line "exclude Discord,Spotify" on stdin changes what is left out. Exits when stdin closes, so it never outlives the app.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -371,6 +372,19 @@ static class Program
         return result;
     }
 
+    // The topmost process of each program with one of these names.
+    static HashSet<uint> Named(HashSet<string> names)
+    {
+        var procs = Processes();
+        var result = new HashSet<uint>();
+        foreach (var kv in procs)
+            if (names.Contains(kv.Value.Name) && !Chain(procs, kv.Key).Exists(a => a != kv.Key && names.Contains(procs[a].Name))) result.Add(kv.Key);
+        return result;
+    }
+
+    static HashSet<string> Names(string list) { return new HashSet<string>(list.Split(','), StringComparer.OrdinalIgnoreCase); }
+    static volatile HashSet<string> excluded = new HashSet<string>();
+
     static uint WindowRoot(long hwnd)
     {
         uint pid;
@@ -389,12 +403,13 @@ static class Program
     [MTAThread]
     static int Main(string[] args)
     {
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> only = null;
         var pids = new HashSet<uint>();
         long window = 0;
         for (int i = 0; i + 1 < args.Length; i += 2)
         {
-            if (args[i] == "--exclude-names") foreach (var s in args[i + 1].Split(',')) names.Add(s);
+            if (args[i] == "--exclude-names") excluded = Names(args[i + 1]);
+            else if (args[i] == "--only-names") only = Names(args[i + 1]);
             else if (args[i] == "--exclude-pid") pids.Add(uint.Parse(args[i + 1]));
             else if (args[i] == "--window") window = long.Parse(args[i + 1]);
         }
@@ -413,9 +428,13 @@ static class Program
 
         var parentWatch = new Thread(() =>
         {
-            var stdin = Console.OpenStandardInput();
-            var b = new byte[16];
-            try { while (stdin.Read(b, 0, b.Length) > 0) { } } catch { }
+            try
+            {
+                string line;
+                while ((line = Console.In.ReadLine()) != null)
+                    if (line.StartsWith("exclude ")) excluded = Names(line.Substring(8));
+            }
+            catch { }
             Environment.Exit(0);
         });
         parentWatch.IsBackground = true;
@@ -429,7 +448,7 @@ static class Program
                 {
                     try
                     {
-                        var want = Targets(names, pids);
+                        var want = only != null ? Named(only) : Targets(excluded, pids);
                         lock (sources)
                         {
                             foreach (uint pid in new List<uint>(sources.Keys))

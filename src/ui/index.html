@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; media-src 'self' blob: mediastream:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'">
 <title>VOID</title>
 <link rel="icon" href="logo.svg">
 <link rel="stylesheet" href="style.css">
@@ -20,6 +20,18 @@
   <symbol id="i-mic-off" viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5v3M3.5 3.5l17 17"/></symbol>
   <symbol id="i-phones" viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13.5" width="4.5" height="7" rx="2"/><rect x="16.5" y="13.5" width="4.5" height="7" rx="2"/></symbol>
   <symbol id="i-phones-off" viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13.5" width="4.5" height="7" rx="2"/><rect x="16.5" y="13.5" width="4.5" height="7" rx="2"/><path d="M3.5 3.5l17 17"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500l5 4.500V5l-5 4.500zM16 9a4.200 4.200 0 0 1 0 6M18.800 6.200a8.200 8.200 0 0 1 0 11.600"/></symbol>
+  <symbol id="i-volume-off" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500l5 4.500V5l-5 4.500zM16.500 9.500l5 5m0-5-5 5"/></symbol>
+  <symbol id="i-mixer" viewBox="0 0 24 24"><path d="M6 3.500v7m0 5v5M12 3.500v2m0 5v10M18 3.500v9m0 5v3"/><circle cx="6" cy="13" r="2.500"/><circle cx="12" cy="8" r="2.500"/><circle cx="18" cy="15" r="2.500"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5m0 0-6 6m6-6 6 6"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 17.500V5.500l10-2v12"/><circle cx="6.500" cy="17.500" r="2.500"/><circle cx="16.500" cy="15.500" r="2.500"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.500v13l10.500-6.500z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.500 6v12M15.500 6v12" stroke-width="3.200"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M6 6v12l9-6z" fill="currentColor"/><path d="M18 6v12"/></symbol>
+  <symbol id="i-before" viewBox="0 0 24 24"><path d="M18 6v12l-9-6z" fill="currentColor"/><path d="M6 6v12"/></symbol>
+  <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M3.500 8.200A1.700 1.700 0 0 1 5.200 6.500h13.600a1.700 1.700 0 0 1 1.700 1.700v1.900a2 2 0 0 0 0 3.800v1.900a1.700 1.700 0 0 1-1.700 1.700H5.200a1.700 1.700 0 0 1-1.700-1.700v-1.900a2 2 0 0 0 0-3.800zM14 9.500v1.200M14 13.300v1.200"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m6.500 6.500 11 11M17.500 6.500l-11 11"/></symbol>
   <symbol id="i-file" viewBox="0 0 24 24"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"/></symbol>
 </svg>
 
@@ -29,19 +41,48 @@
   <div id="brand"><img src="logo.svg" alt="">VOID</div>
   <div id="tabs">
     <button data-view="room" title="Sala"><svg class="icon"><use href="#i-room"/></svg>Sala</button>
-    <button data-view="friends" title="Amigos"><svg class="icon"><use href="#i-friends"/></svg>Amigos<i id="request-count" hidden></i></button>
+    <button data-view="friends" title="Amigos"><svg class="icon"><use href="#i-friends"/></svg>Amigos<i id="request-count" class="count" hidden></i></button>
     <button data-view="settings" title="Ajustes"><svg class="icon"><use href="#i-settings"/></svg>Ajustes</button>
   </div>
-  <h2 id="rail-title">Online</h2>
-  <div id="rail-friends"></div>
+  <div id="rail-lists">
+    <h2>Grupos</h2>
+    <div id="rail-groups"></div>
+    <button id="group-new" class="chip" title="Criar um grupo ou entrar em um"><span class="avatar soft"><svg class="icon"><use href="#i-plus"/></svg></span><span class="who"><b>Novo grupo</b></span></button>
+    <h2 id="rail-title">Online</h2>
+    <div id="rail-friends"></div>
+  </div>
   <button data-view="profile" id="rail-me" class="chip" title="Seu perfil"></button>
   <div id="rail-voice" role="group" aria-label="Voz">
     <button id="v-mic"></button>
     <button id="v-deaf"></button>
+    <button id="v-mix" popovertarget="mix-menu" title="Volume de cada pessoa" aria-label="Volume de cada pessoa"><svg class="icon"><use href="#i-mixer"/></svg></button>
     <button id="v-more" popovertarget="v-menu" title="Escolher o microfone" aria-label="Escolher o microfone"><svg class="icon"><use href="#i-settings"/></svg></button>
   </div>
 </nav>
-<div id="v-menu" popover>
+<div id="mix-menu" class="menu" popover>
+  <h2>Volume de cada pessoa</h2>
+  <ul id="mix-list"></ul>
+  <p id="mix-empty" class="hint"></p>
+</div>
+<div id="door-menu" class="menu below" popover>
+  <h2>Convite temporário</h2>
+  <div class="pair">
+    <label>Vale por <select id="d-time"><option value="15">15 minutos</option><option value="60">1 hora</option><option value="1440">1 dia</option></select></label>
+    <label>Para <select id="d-limit"><option value="1">1 pessoa</option><option value="5">5 pessoas</option><option value="0">Sem limite</option></select></label>
+  </div>
+  <button id="d-make" class="primary">Criar convite</button>
+  <p id="d-status" class="hint" role="status"></p>
+  <ul id="d-list" aria-label="Convites valendo"></ul>
+  <label>Quem espera sua aprovação para entrar <select id="d-approve"><option value="all">Todos</option><option value="strangers">Quem não é amigo</option><option value="none">Ninguém</option></select></label>
+</div>
+<div id="music-menu" class="menu below" popover>
+  <div class="playing"><b id="m-title"></b><span id="m-artist" role="status"></span></div>
+  <div id="m-controls"><button id="m-before" class="icon-button" title="Anterior" aria-label="Anterior"><svg class="icon"><use href="#i-before"/></svg></button><button id="m-toggle" class="icon-button primary"></button><button id="m-after" class="icon-button" title="Próxima" aria-label="Próxima"><svg class="icon"><use href="#i-next"/></svg></button></div>
+  <div id="m-volume"></div>
+  <button id="m-open">Abrir o Spotify</button>
+  <p id="m-who" class="hint"></p>
+</div>
+<div id="v-menu" class="menu" popover>
   <label>Microfone <select data-device="mic"></select></label>
   <label>Ouvir as vozes em <select data-device="speaker"></select></label>
   <button id="v-all">Mais ajustes de voz</button>
@@ -57,9 +98,9 @@
           <p class="hint">Com o som do PC e chat de voz, direto de um computador para o outro. <span id="voice-note">Ao entrar na sala, seu microfone liga.</span></p>
           <label>Seu nome <input id="name" maxlength="24" required autocomplete="off"></label>
           <button type="button" class="primary" id="create">Criar uma sala</button>
-          <label class="inline" title="Quem está na sua lista de amigos vê a sala e entra sem código"><span>Deixar a sala visível para os amigos</span><input type="checkbox" class="switch" id="open-next"></label>
-          <label>Ou entre com um código
-            <span class="joined"><input id="code" maxlength="40" placeholder="abcd-efgh-jkmn" autocomplete="off" spellcheck="false"><button id="enter">Entrar</button></span>
+          <label class="inline" title="Quem está na sua lista de amigos vê a sala, sem precisar do código"><span>Deixar a sala visível para os amigos</span><input type="checkbox" class="switch" id="open-next"></label>
+          <label>Ou entre com um código ou convite
+            <span class="joined"><input id="code" maxlength="60" placeholder="abcd-efgh-jkmn" autocomplete="off" spellcheck="false"><button id="enter">Entrar</button></span>
           </label>
           <ul id="open-rooms" class="people-list box" aria-label="Salas dos seus amigos" hidden></ul>
           <p id="home-status" role="status"></p>
@@ -68,9 +109,11 @@
       </div>
       <div id="room" hidden>
         <header class="bar-top">
+          <button id="room-group" class="chip" title="Voltar para o grupo" hidden></button>
           <button id="copy" title="Copiar o código da sala"><code id="room-code"></code><span id="copy-icon"></span></button>
+          <button id="door-open" class="icon-button" popovertarget="door-menu" title="Convites e quem pode entrar" aria-label="Convites e quem pode entrar"><svg class="icon"><use href="#i-ticket"/></svg></button>
           <ul id="people" aria-label="Pessoas na sala"></ul>
-          <label id="open-row" class="inline" title="Quem está na sua lista de amigos vê a sala e entra sem código"><span>Visível para amigos</span><input type="checkbox" class="switch" id="open-now"></label>
+          <label id="open-row" class="inline" title="Quem está na sua lista de amigos vê a sala, sem precisar do código"><span>Visível para amigos</span><input type="checkbox" class="switch" id="open-now"></label>
           <button id="leave">Sair</button>
         </header>
         <div id="stage"></div>
@@ -78,6 +121,7 @@
           <div id="mini"></div>
           <span id="status" role="status"></span>
           <button id="v-join" title="Conversar por voz com quem está na sala">Entrar na voz</button>
+          <button id="music" hidden></button>
           <button id="send-file" title="Você também pode arrastar arquivos para cá">Enviar arquivo</button>
           <button class="primary" id="share">Compartilhar tela</button>
         </footer>
@@ -89,7 +133,7 @@
       <div>
         <form id="add" class="box">
           <div class="setting"><span>Seu código de amigo</span><button type="button" id="copy-me" title="Copiar seu código de amigo"><code id="my-code"></code><span id="copy-me-icon"></span></button></div>
-          <div class="joined"><input id="add-code" maxlength="24" placeholder="Cole o código de um amigo" aria-label="Código de um amigo" autocomplete="off" spellcheck="false"><button class="primary">Adicionar</button></div>
+          <div class="joined"><input id="add-code" maxlength="60" placeholder="Cole o código de um amigo" aria-label="Código de um amigo" autocomplete="off" spellcheck="false"><button class="primary">Adicionar</button></div>
           <p id="add-status" role="status"></p>
         </form>
       </div>
@@ -99,6 +143,25 @@
       <div class="group" id="group-asked"><h2>Esperando resposta</h2><ul class="people-list box"></ul></div>
       <p id="presence" role="status"></p>
       <p id="no-friends" class="hint">Sua lista está vazia. Mande seu código para um amigo no Discord ou cole o dele aqui em cima.</p>
+    </section>
+
+    <section id="view-group" hidden>
+      <header id="g-head" class="bar-top">
+        <div id="g-banner"></div>
+        <div id="g-face" class="chip"></div>
+        <button id="g-invite">Convidar</button>
+        <button id="g-edit" class="icon-button" title="Ajustes do grupo" aria-label="Ajustes do grupo"><svg class="icon"><use href="#i-settings"/></svg></button>
+      </header>
+      <div id="g-chat">
+        <ol id="g-messages" tabindex="0" aria-label="Conversa do grupo"></ol>
+        <form id="g-form"><textarea id="g-text" rows="1" maxlength="2000" placeholder="Mensagem" aria-label="Mensagem"></textarea><button class="primary icon-button" title="Enviar" aria-label="Enviar"><svg class="icon"><use href="#i-send"/></svg></button></form>
+      </div>
+      <aside id="g-side">
+        <h2>Salas</h2>
+        <ul id="g-rooms" class="people-list box"></ul>
+        <h2 id="g-people-title"></h2>
+        <ul id="g-people" class="people-list box"></ul>
+      </aside>
     </section>
 
     <section id="view-settings" class="scroll" hidden>
@@ -120,6 +183,9 @@
         <label class="setting"><span>Desfoques</span><input type="checkbox" class="switch" id="s-blur"></label>
         <label class="setting"><span>Animações do app</span><input type="checkbox" class="switch" id="s-motion"></label>
       </div></div>
+      <div class="group"><h2>Suas salas</h2><div class="box">
+        <div class="setting"><span>Quem espera sua aprovação para entrar</span><div id="s-approve" class="segments" role="radiogroup" aria-label="Quem espera sua aprovação para entrar"></div></div>
+      </div><p class="hint">Quem você chama pela aba Amigos entra direto. Nas salas de um grupo, só entra quem é do grupo.</p></div>
       <div class="group"><h2>Voz</h2><div class="box">
         <label class="setting"><span>Entrar na voz junto com a sala</span><input type="checkbox" class="switch" id="v-auto"></label>
         <label class="setting"><span>Microfone</span><select id="v-in" data-device="mic"></select></label>
@@ -134,8 +200,11 @@
         <div class="setting"><span>Sua internet para ligação direta</span><b id="n-result" role="status"></b><button id="n-look">Testar de novo</button></div>
         <label class="setting"><span>Pedir ao roteador um caminho direto</span><input type="checkbox" class="switch" id="n-router"></label>
       </div><p id="n-hint" class="hint"></p></div>
-      <div class="group"><h2>Sons</h2><div class="box">
+      <div class="group"><h2>Sons</h2><div class="box" id="s-sounds">
         <label class="setting"><span>Sons da sala e dos avisos</span><input type="checkbox" class="switch" id="p-sounds"></label>
+        <div class="setting"><label for="p-call-sound">Som de quando eu entro na call</label><select id="p-call-sound"></select><button id="p-call-sound-play">Ouvir</button></div>
+        <div class="setting"><label for="p-group-sound">Som de quando eu entro em um grupo</label><select id="p-group-sound"></select><button id="p-group-sound-play">Ouvir</button></div>
+        <label class="setting"><span>Ouvir o som que cada amigo escolheu</span><input type="checkbox" class="switch" id="p-entrances"></label>
       </div></div>
       <div class="group"><h2>Relatório</h2><div class="box">
         <div class="setting"><span>Para mandar a quem estiver ajudando</span><button id="n-copy">Copiar relatório</button></div>
@@ -179,9 +248,41 @@
 
 <dialog id="person" aria-label="Perfil">
   <div id="person-card"></div>
-  <label id="person-voice" class="inline" hidden><span>Volume da voz</span><input type="range" id="person-volume" min="0" max="1" step="0.02"></label>
+  <div id="person-identity"></div>
+  <div id="person-voice" class="inline" hidden><span>Volume da voz</span><div id="person-volume"></div></div>
   <div id="person-actions" class="actions"></div>
 </dialog>
+
+<dialog id="group-make" class="small">
+  <h2>Novo grupo</h2>
+  <form id="make-form"><button type="button" id="make-photo" class="photo" title="Escolher uma foto" aria-label="Escolher uma foto"></button><input id="make-name" maxlength="32" placeholder="Nome do grupo" aria-label="Nome do grupo" autocomplete="off" required><button class="primary">Criar</button></form>
+  <form id="join-form"><label>Ou entre com um convite <span class="joined"><input id="make-code" maxlength="60" placeholder="Cole o convite" autocomplete="off" spellcheck="false" required><button id="make-join">Entrar</button></span></label></form>
+  <p id="make-status" role="status"></p>
+  <div class="actions"><button data-close>Cancelar</button></div>
+</dialog>
+
+<dialog id="group-invite" class="small">
+  <h2 id="invite-title"></h2>
+  <ul id="invite-list" class="people-list box"></ul>
+  <p id="invite-none" class="hint">Todos os seus amigos já estão no grupo, ou sua lista está vazia. Mande o convite abaixo para quem quiser.</p>
+  <div class="note"><span>Convite para quem não é seu amigo</span><button id="invite-copy" title="Copiar o convite"><code id="invite-code"></code><span id="invite-copy-icon"></span></button><p class="hint">Funciona enquanto o seu VOID estiver aberto. Quem recebe usa em Novo grupo.</p></div>
+  <div class="actions"><button data-close>Pronto</button></div>
+</dialog>
+
+<dialog id="group-edit" class="small">
+  <h2>Ajustes do grupo</h2>
+  <div class="box owner">
+    <div class="setting"><button id="edit-photo" class="photo" title="Trocar a foto" aria-label="Trocar a foto"></button><input id="edit-name" maxlength="32" aria-label="Nome do grupo" autocomplete="off"><button id="edit-clear">Tirar foto</button></div>
+    <label class="setting"><span>Cor</span><input type="color" id="edit-color"></label>
+    <div class="setting"><span id="edit-banner-note">Banner, foto ou GIF</span><button id="banner-off">Tirar</button><button id="banner-choose">Trocar</button></div>
+  </div>
+  <div class="group owner"><h2>Salas</h2><div class="box"><ul id="edit-rooms"></ul>
+    <form id="edit-room-form" class="setting"><input id="edit-room" maxlength="24" placeholder="Nome da nova sala" aria-label="Nome da nova sala" autocomplete="off"><button>Criar sala</button></form></div></div>
+  <div class="box"><label class="setting"><span>Silenciar os avisos deste grupo</span><input type="checkbox" class="switch" id="edit-quiet"></label></div>
+  <div class="actions"><button id="edit-out" class="first"></button><button data-close>Pronto</button></div>
+</dialog>
+<input type="file" id="group-file" accept="image/*" hidden>
+<input type="file" id="group-banner-file" accept="image/*,video/*" hidden>
 
 <dialog id="to">
   <h2>Enviar para quem?</h2>

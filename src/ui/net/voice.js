@@ -2,13 +2,15 @@
    of the others who did. For each pair, the lower seat makes the call. */
 import { state, changed } from '../state.js';
 import { prefs, whenPrefsChange } from '../prefs.js';
-import { Link } from './link.js';
+import { Speaker } from './speaker.js';
+import { readVolume, keepVolume } from './volumes.js';
+import { soundLine, handleLines } from './sound-line.js';
 import { members, handle, whenJoined, whenGone } from './contact.js';
 import { whenEntered, beforeLeaving } from './room.js';
 import { openMic } from './mic.js';
 
-const BITRATE = 64000;       // Opus, as clear as speech gets
 const AGAIN = 2000;
+const FEW = 4; // up to this many people, everyone's voice goes twice (see sound-line.js)
 const LOOK = 100;
 const LOUD = 0.012, HOLD = 350; // what counts as talking, and for how long after
 
@@ -16,6 +18,9 @@ const heard = [];
 // (what, along) => ... "along" when it only went along with the room.
 export const whenVoiceChanges = (fn) => heard.push(fn);
 const tell = (what, along = false) => heard.forEach((fn) => fn(what, along));
+
+const theirs = [];
+export const whenTheirVoiceChanges = (fn) => theirs.push(fn); // (contact) => ... they entered or left
 
 /* ---------- me ---------- */
 
@@ -25,7 +30,7 @@ const myState = (extra) => ({ t: 'voice', on: !!state.voice, muted: amSilent(), 
 
 let entering = null; // the room whose voice I'm entering, while the microphone opens
 export const isEntering = () => !!entering;
-export async function enterVoice({ along = false } = {}) {
+export async function enterVoice({ along = false, muted = false, deaf = false } = {}) {
   const { room } = state;
   if (state.voice || !room) return;
   if (entering) { if (entering !== room) entering = room; return; } // already in another room: the microphone goes there
@@ -35,7 +40,8 @@ export async function enterVoice({ along = false } = {}) {
   const wanted = entering;
   entering = null;
   if (!state.room || state.room !== wanted) { mic.close(); changed(); return; }
-  state.voice = { mic, muted: false, deaf: false, talking: false };
+  state.voice = { mic, muted, deaf, talking: false };
+  mic.track.enabled = !silent();
   members.broadcast(myState({ along }));
   for (const c of members.values()) call(c);
   tell('in', along);
@@ -53,7 +59,10 @@ export function leaveVoice({ along = false } = {}) {
   changed();
 }
 beforeLeaving(() => leaveVoice({ along: true }));
-whenEntered(() => { if (prefs.autoVoice) enterVoice({ along: true }); });
+whenEntered(() => {
+  const { voice = prefs.autoVoice } = state.room;
+  if (voice) enterVoice({ along: true, muted: voice.muted, deaf: voice.deaf });
+});
 
 function set(change) {
   const { voice } = state;
@@ -93,100 +102,65 @@ function reopen() {
 }
 whenPrefsChange((key) => {
   if (['mic', 'noise', 'echo', 'gain'].includes(key)) reopen();
-  if (key === 'speaker') for (const c of members.values()) if (c.sound) aim(c.sound);
 });
 let plugging = null;
 navigator.mediaDevices.addEventListener('devicechange', () => { clearTimeout(plugging); plugging = setTimeout(reopen, 800); });
 
 /* ---------- the others ---------- */
 
-const volumes = new Map(); // name -> 0 to 1, kept between days
-try { for (const [name, v] of JSON.parse(localStorage.voiceVolumes || '[]')) if (v >= 0 && v <= 1) volumes.set(String(name), v); } catch { /* none */ }
-export const volumeOf = (c) => volumes.get(c.name) ?? 1;
+export const volumeOf = (c) => readVolume(c.code, c.name);
 export function setVolume(c, volume) {
-  volumes.delete(c.name);
-  volumes.set(c.name, volume);
-  localStorage.voiceVolumes = JSON.stringify([...volumes].slice(-200));
+  keepVolume(c.code ?? c.name, volume);
   if (c.sound) c.sound.volume = volume;
 }
 
-// The chosen speakers; if they are gone, the usual ones.
-export const aim = (sound) => sound.setSinkId(prefs.speaker).catch(() => sound.setSinkId('').catch(() => {}));
-
-const speech = (sdp) => sdp.replace(/(a=fmtp:\d+ [^\r\n]*useinbandfec=1)/g, `$1;maxaveragebitrate=${BITRATE}`);
+const iCall = (c) => state.room.seat < c.key;
+const talkers = () => 1 + [...members.values()].filter((c) => c.voice).length;
 
 function openLine(c, id) {
   hangUp(c);
-  const link = c.talk = new Link(id, {
-    tweakLocal: speech,
-    canRepair: () => true,
-    sendSdp: (type, sdp) => c.send({ t: `voice-${type}`, id, sdp }),
-    sendIce: (candidate) => c.send({ t: 'voice-ice', id, c: candidate }),
-    onChange: changed,
-    onLost() {
+  return c.talk = soundLine(c, 'voice', id, {
+    track: state.voice.mic.track,
+    safe: talkers() <= FEW,
+    onTrack(track, link) {
+      if (c.talk !== link) return;
+      c.sound?.close();
+      c.sound = new Speaker(track, { volume: volumeOf(c), muted: state.voice.deaf });
+    },
+    onLost(link) {
       if (c.talk !== link) return;
       hangUp(c);
-      setTimeout(() => { if (state.voice && c.voice && !c.talk && members.get(c.key) === c) { if (iCall(c)) call(c); else c.send(myState({ again: true })); } }, AGAIN);
+      setTimeout(() => {
+        if (!state.voice || !c.voice || c.talk || members.get(c.key) !== c) return;
+        if (iCall(c)) call(c); else c.send(myState({ again: true }));
+      }, AGAIN);
     },
   });
-  link.pc.ontrack = ({ track }) => {
-    if (c.talk !== link) return;
-    c.sound = Object.assign(new Audio(), { autoplay: true, srcObject: new MediaStream([track]), volume: volumeOf(c), muted: state.voice.deaf });
-    aim(c.sound);
-  };
-  return link;
 }
 function hangUp(c) {
   c.talk?.close();
-  if (c.sound) c.sound.srcObject = null;
+  c.sound?.close();
   c.talk = c.sound = null;
   c.talking = false;
 }
-
-// Voices go ahead of the picture when the internet is full.
-async function goFirst(link) {
-  for (const sender of link.pc.getSenders()) {
-    const p = sender.getParameters();
-    if (!p.encodings?.length) continue;
-    Object.assign(p.encodings[0], { priority: 'high', networkPriority: 'high' });
-    await sender.setParameters(p).catch((e) => console.warn('priority', e.message));
-  }
-}
-
-const iCall = (c) => state.room.seat < c.key;
-async function call(c) {
+function call(c) {
   if (!state.voice || !c.voice || !iCall(c)) return;
-  const link = openLine(c, crypto.randomUUID());
-  link.pc.addTrack(state.voice.mic.track);
-  await link.offer();
+  openLine(c, crypto.randomUUID()).offer().catch((e) => console.warn('voice', e));
 }
 
-/* ---------- messages, only from people in the room ---------- */
-
-const inRoom = (types, fn) => handle(types, fn, ['room']);
-
-inRoom('voice', (c, m) => {
+handleLines('voice', {
+  lines: (c) => [c.talk],
+  answer: (c, id) => (state.voice && !iCall(c) ? openLine(c, id) : null),
+});
+handle('voice', (c, m) => {
   const was = c.voice;
   c.voice = m.on ? { muted: !!m.muted } : null;
   if (!c.voice) hangUp(c);
-  else if (!was || m.again) call(c).catch((e) => console.warn('voice', e));
+  else if (!was || m.again) call(c);
+  if (!was !== !c.voice) theirs.forEach((fn) => fn(c));
   if (!was !== !c.voice && state.voice) tell(c.voice ? 'in' : 'out', !!m.along);
   changed();
-});
-inRoom('voice-offer', async (c, m) => {
-  if (!state.voice || iCall(c)) return;
-  let link = c.talk;
-  if (link?.id !== m.id) { link = openLine(c, m.id); link.pc.addTrack(state.voice.mic.track); } // same id: a repair
-  await link.takeOffer(m.sdp);
-  await goFirst(link);
-});
-inRoom('voice-answer', async (c, m) => {
-  if (c.talk?.id !== m.id) return;
-  const link = c.talk;
-  await link.takeAnswer(m.sdp);
-  await goFirst(link);
-});
-inRoom('voice-ice', (c, m) => (c.talk?.id === m.id ? c.talk.takeIce(m.c) : undefined));
+}, ['room']);
 
 whenJoined((c) => {
   if (c.scope !== 'room') return;

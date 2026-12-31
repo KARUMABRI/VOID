@@ -1,6 +1,7 @@
 // Inside a room: who is here, the screens, and sharing mine.
 import { $, el, memo } from '../util.js';
 import { state, changed, onRender } from '../state.js';
+import { prefs } from '../prefs.js';
 import { morph, play, syncList } from '../motion.js';
 import { members } from '../net/contact.js';
 import { leave } from '../net/room.js';
@@ -11,6 +12,9 @@ import { openPerson } from './dialog.js';
 import { openPicker } from './picker.js';
 import { voiceBadge } from './voice.js';
 import { amSilent } from '../net/voice.js';
+import { musicGuest, guestChip } from './music.js';
+import { groups } from '../net/groups.js';
+import { groupFace, openGroup } from './group.js';
 import { copyButton, go } from './shell.js';
 
 const PREVIEW_FPS = 15; // light on games
@@ -104,7 +108,7 @@ function layOut() {
       ? [el('h2', { textContent: 'Tem alguém aqui, mas não consegui ligar vocês' }), 'A internet de um dos dois não deixou os PCs se ligarem direto. Abram Ajustes e vejam Conexão, nos dois PCs. O VOID continua tentando.']
       : members.size
       ? [el('h2', { textContent: 'Ninguém está mostrando a tela' }), 'Quando alguém começar, a tela aparece aqui.']
-      : [el('h2', { textContent: 'Só você por enquanto' }), state.room?.open ? 'Seus amigos já veem a sala e podem entrar. Para os outros, mande o código no Discord.' : 'Copie o código e mande no Discord, ou chame alguém pela aba Amigos.'])));
+      : [el('h2', { textContent: 'Só você por enquanto' }), state.room?.group ? 'Quem é do grupo já vê que você está aqui e pode entrar.' : state.room?.open ? `Seus amigos já veem a sala e podem ${prefs.approve === 'all' ? 'pedir para entrar' : 'entrar'}. Para os outros, mande o código no Discord.` : 'Copie o código e mande no Discord, ou chame alguém pela aba Amigos.'])));
   }
 }
 
@@ -112,7 +116,7 @@ let shape = null;
 function renderStage() {
   const list = live();
   if (!list.includes(state.focus) || list.length < 2) state.focus = null;
-  const now = [state.room?.code, state.room?.open, state.room?.blocked, state.focus?.key, !!state.share, members.size > 0, ...list.map((c) => `${c.key}/${c.session}`)].join();
+  const now = [prefs.approve, state.room?.code, state.room?.open, state.room?.blocked, state.focus?.key, !!state.share, members.size > 0, ...list.map((c) => `${c.key}/${c.session}`)].join();
   if (now === shape) { for (const [c, tile] of tiles) updateTile(tile, c, list.length); return; }
   shape = now;
   if (state.view === 'room' && state.room) morph(layOut); else layOut();
@@ -125,7 +129,7 @@ function statusText() {
   if (!share) return '';
   const watching = [...members.values()].filter((c) => c.out).map((c) => c.name);
   if (watching.length) return `Mostrando ${share.label}. Assistindo: ${watching.join(', ')}`;
-  return `Mostrando ${share.label}. ${members.size ? 'Ninguém assistindo ainda.' : 'Copie o código e mande para seus amigos entrarem.'}`;
+  return `Mostrando ${share.label}. ${members.size ? 'Ninguém assistindo ainda.' : state.room.group ? 'Quem é do grupo pode entrar e assistir.' : 'Copie o código e mande para seus amigos entrarem.'}`;
 }
 
 let notice = '';
@@ -134,11 +138,20 @@ export function say(text) { notice = text; changed(); setTimeout(() => { if (not
 onRender(() => {
   renderStage();
   if (!state.room) return;
+  const g = groups.get(state.room.group?.id);
   $('room-code').textContent = state.room.code;
+  $('copy').hidden = !!g;
+  $('room-group').hidden = !g;
+  if (g) { const room = g.info.rooms.find((r) => r.id === state.room.group.room); memo($('room-group'), [g.info, room], () => summary(groupFace(g), g.info.name, room?.name ?? '')); }
   const people = [{ key: 'me', p: profile, isLive: !!state.share, voice: state.voice && { muted: amSilent() }, talking: state.voice?.talking }, ...[...members.values()].map((c) => ({ key: `${c.key}/${c.session}`, seat: c.key, p: c, isLive: c.live !== null, voice: c.voice, talking: c.talking }))];
+  const guest = musicGuest();
+  if (guest) people.push({ key: 'music', guest, talking: guest.playing });
   syncList($('people'), people, (x) => x.key,
-    (x) => el('li', {}, el('button', { className: 'chip', title: 'Ver perfil', onclick: () => (x.seat === undefined ? go('profile') : openPerson(x.seat)) }), el('span', { className: 'badge' })),
-    (node, x) => { node.firstChild.classList.toggle('live', x.isLive); node.firstChild.classList.toggle('speaking', !!x.talking); voiceBadge(node.lastChild, x.voice); memo(node.firstChild, looks(x.p), () => summary(x.p)); });
+    (x) => (x.guest ? el('li', {}, el('button', { className: 'chip', popoverTargetElement: $('music-menu') }), el('span', { hidden: true })) : el('li', {}, el('button', { className: 'chip', title: 'Ver perfil', onclick: () => (x.seat === undefined ? go('profile') : openPerson(x.seat)) }), el('span', { className: 'badge' }))),
+    (node, x) => {
+      if (x.guest) { node.firstChild.title = x.guest.title; node.firstChild.classList.toggle('speaking', x.talking); memo(node.firstChild, x.guest.deps, () => guestChip(x.guest)); return; }
+      node.firstChild.classList.toggle('live', x.isLive); node.firstChild.classList.toggle('speaking', !!x.talking); voiceBadge(node.lastChild, x.voice); memo(node.firstChild, looks(x.p), () => summary(x.p));
+    });
   $('status').textContent = notice || statusText();
   $('send-file').disabled = !members.size;
   $('share').textContent = state.share ? 'Parar de compartilhar' : 'Compartilhar tela';
@@ -146,6 +159,7 @@ onRender(() => {
 });
 
 copyButton($('copy'), $('copy-icon'), () => state.room.code);
-$('leave').onclick = leave;
+$('room-group').onclick = () => openGroup(state.room.group.id);
+$('leave').onclick = () => { const id = state.room?.group?.id; leave(); openGroup(id); };
 $('share').onclick = () => (state.share ? stopShare() : openPicker());
-window.desktop.onAudioFailed(() => { if (state.share) say('O som parou. Pare e compartilhe de novo para religar.'); });
+window.desktop.onAudioFailed((name) => { if (name === 'pc' && state.share) say('O som parou. Pare e compartilhe de novo para religar.'); });

@@ -4,7 +4,7 @@ import { prefs, whenPrefsChange } from '../prefs.js';
 import { clipUrl } from '../net/clips.js';
 
 const visible = new Set();
-const HOST = 'button, li, .card, #display';
+const HOST = 'button, li, .card, #display, #g-head';
 let pointed = null; // what the mouse or keyboard is on, for "hover"
 
 export const away = () => prefs.pauseAway && !document.hasFocus();

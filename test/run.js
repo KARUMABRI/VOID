@@ -4,7 +4,7 @@ const { spawn } = require('child_process');
 const path = require('path');
 
 const AT_ONCE = 6;
-const waiting = ['voice', 'mic', 'paths', 'patience', 'stream', 'friends', 'look', 'files', 'report', 'open-room', 'update', 'sounds'];
+const waiting = ['voice', 'groups', 'mic', 'music', 'paths', 'patience', 'stream', 'friends', 'look', 'files', 'door', 'invite', 'report', 'open-room', 'update', 'sounds'];
 const times = [], results = [];
 const run = (name) => new Promise((resolve) => {
   const start = Date.now();

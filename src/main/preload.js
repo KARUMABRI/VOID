@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('desktop', {
   lookForPath: () => ipcRenderer.invoke('path-look'),
   zoom: (factor) => webFrame.setZoomFactor(factor),
   copy: (text) => ipcRenderer.invoke('copy', text),
+  openLink: (url) => ipcRenderer.invoke('open-link', url),
   onGame: (fn) => {
     ipcRenderer.on('game', (_e, game) => fn(game));
     ipcRenderer.invoke('game').then(fn);
@@ -22,7 +23,12 @@ contextBridge.exposeInMainWorld('desktop', {
   fileFinish: (id) => ipcRenderer.invoke('file-finish', id),
   fileDiscard: (id) => ipcRenderer.invoke('file-discard', id),
   fileShow: (id) => ipcRenderer.invoke('file-show', id),
-  onPcm: (fn) => ipcRenderer.on('pcm', (_e, bytes) => fn(bytes)),
+  onPcm: (fn) => ipcRenderer.on('pcm', (_e, name, bytes) => fn(name, bytes)),
+  startMusic: () => ipcRenderer.invoke('music-start'),
+  stopMusic: () => ipcRenderer.invoke('music-stop'),
+  orderMusic: (order) => ipcRenderer.invoke('music-order', order),
+  openMusic: () => ipcRenderer.invoke('music-open'),
+  onMusic: (fn) => ipcRenderer.on('music', (_e, now) => fn(now)),
   muteKey: (key) => ipcRenderer.invoke('mute-key', key),
   onMuteKey: (fn) => ipcRenderer.on('mute-key', () => fn()),
   usage: () => ipcRenderer.invoke('usage'),
@@ -34,5 +40,5 @@ contextBridge.exposeInMainWorld('desktop', {
     ipcRenderer.on('update', (_e, status) => fn(status));
     ipcRenderer.invoke('update').then(fn);
   },
-  onAudioFailed: (fn) => ipcRenderer.on('audio-failed', () => fn()),
+  onAudioFailed: (fn) => ipcRenderer.on('audio-failed', (_e, name) => fn(name)),
 });

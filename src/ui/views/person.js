@@ -30,10 +30,10 @@ function colours(node, p) {
 
 export const displayName = (p) => (p === profile ? `${p.name || 'Seu perfil'} (você)` : p.name || p.code);
 
-export function summary(p, detail) {
+export function summary(p, detail, name = displayName(p)) {
   const game = shownGame(p);
   const line = detail ?? (game ? `Jogando ${game.name}` : '');
-  return [avatar(p), el('span', { className: 'who' }, el('b', { textContent: displayName(p) }), ...(line ? [el('small', { textContent: line, title: line })] : []))];
+  return [avatar(p), el('span', { className: 'who' }, el('b', { textContent: name }), ...(line ? [el('small', { textContent: line, title: line })] : []))];
 }
 
 // What summary() and card() show, for memo().
@@ -49,12 +49,12 @@ export function banner(p, { still = false } = {}) {
   return node;
 }
 
-export function card(p, away = false) {
+export function card(p, idle = 'Não está jogando nada agora') {
   const game = shownGame(p);
   const time = game && elapsed(game.since);
   const doing = game
     ? ['Jogando', el('strong', { textContent: game.name }), el('small', { textContent: time ? `Há ${time}` : 'Começou agora' })]
-    : [away ? 'Offline' : 'Não está jogando nada agora'];
+    : [idle];
   const node = el('article', { className: p.style?.tint ? 'card tinted' : 'card' }, banner(p), portrait(p), el('h3', { textContent: p.name || 'Seu nome' }),
     ...(p.bio ? [el('p', { className: 'bio', textContent: p.bio })] : []),
     el('div', { className: 'game' }, ...doing));

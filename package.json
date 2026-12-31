@@ -1,7 +1,7 @@
 {
   "name": "telinha",
   "productName": "VOID",
-  "version": "2.5.0",
+  "version": "2.5.5",
   "description": "Compartilhamento direto de tela e som entre amigos",
   "author": "VOID",
   "private": true,
@@ -39,6 +39,10 @@
       {
         "from": "bin/steady.exe",
         "to": "steady.exe"
+      },
+      {
+        "from": "bin/nowplaying.exe",
+        "to": "nowplaying.exe"
       }
     ],
     "electronLanguages": [

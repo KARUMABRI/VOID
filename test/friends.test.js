@@ -63,7 +63,7 @@ scenario('amigos', async ({ step, open }) => {
     await a.ev("T.broadcast({ t: 'img', kind: 'avatar', i: 0, n: 1, d: 'https://x.test/a.png' }, { t: 'img', kind: '__proto__', i: 0, n: 1, d: 'x' }, { t: 'profile', name: 'Z'.repeat(99), color: 'red;x', code: '<b>' }, { t: 'game', name: { a: 1 }, ms: 'x' })");
     const ms = await b.until('[...T.members.values()][0].name.length === 24');
     const r = await b.ev("(() => { const f = [...T.members.values()][0]; return [f.avatar.slice(0, 15), f.name.length, f.color, f.code, f.game?.name].join(); })()");
-    assert(r === 'data:image/webp,24,#75884a,,[object Object]', r);
+    assert(r === `data:image/webp,24,#75884a,${await a.ev('T.identity.code')},[object Object]`, r); // the code is proven, not claimed
     // An online friend is not in the room, so must not be able to ask for the screen.
     await a.ev("[...T.online.values()][0].send({ t: 'watch' })"); await sleep(300);
     assert(await b.ev('![...T.online.values()][0].out'), 'friend outside the room got a stream');

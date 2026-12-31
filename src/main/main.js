@@ -1,4 +1,4 @@
-const { app, BrowserWindow, clipboard, globalShortcut, ipcMain, powerSaveBlocker } = require('electron');
+const { app, BrowserWindow, clipboard, globalShortcut, ipcMain, powerSaveBlocker, shell } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');
 
@@ -49,6 +49,7 @@ function steadyClock(on) {
 function handleWindowRequests(window) {
   let blocker = null, busy = false;
   ipcMain.handle('copy', (_e, text) => clipboard.writeText(String(text)));
+  ipcMain.handle('open-link', (_e, url) => { if (/^https?:\/\/[^\s]+$/i.test(url) && URL.canParse(url)) shell.openExternal(url); });
   ipcMain.handle('attention', () => { if (!window.isFocused()) window.flashFrame(true); });
   ipcMain.handle('show-window', () => show(window));
   ipcMain.handle('sharing', (_e, on) => {
@@ -68,19 +69,20 @@ function handleWindowRequests(window) {
 if (!app.requestSingleInstanceLock()) app.quit();
 else app.whenReady().then(() => {
   const window = createWindow();
-  const toWindow = (channel, data) => { if (!window.isDestroyed()) window.webContents.send(channel, data); };
+  const toWindow = (channel, ...data) => { if (!window.isDestroyed()) window.webContents.send(channel, ...data); };
   const context = { window, toWindow, tool };
 
   const { isBusy } = handleWindowRequests(window);
   require('./capture')(context);
   require('./files')(context);
   const audio = require('./audio')(context);
+  const music = require('./music')({ ...context, audio });
   require('./games')(context);
   require('./usage')(context);
   require('./router')(app);
   require('./updates')({ ...context, isBusy });
 
   app.on('second-instance', () => show(window));
-  app.on('window-all-closed', () => { audio.stop(); app.quit(); });
+  app.on('window-all-closed', () => { music.stop(); audio.stop(); app.quit(); });
   window.loadFile(path.join(UI, 'index.html'));
 });

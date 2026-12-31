@@ -31,6 +31,10 @@ scenario('voz', async ({ step, open }) => {
     await b.until(`${person('Caio')}.talking`);
     await b.shot('voice');
   });
+  await step('a voz vai com cópia de reserva', async () => {
+    const first = (await Promise.all([a, b, c].map((x) => x.ev("[...T.members.values()].map((p) => p.talk.pc.getSenders()[0].getParameters().codecs[0].mimeType).join()")))).join().split(',');
+    assert(first.length === 6 && first.every((codec) => codec === 'audio/red'), `sent as ${first}`);
+  });
   await step('silenciar corta o som e avisa os outros', async () => {
     await a.click('#v-mic');
     await b.until(`${person('Ana')}.voice.muted`);
@@ -67,7 +71,7 @@ scenario('voz', async ({ step, open }) => {
   });
   await step('volume de cada um fica guardado', async () => {
     await b.ev(`T.setVolume(${person('Ana')}, 0.3)`);
-    assert(await b.ev(`${person('Ana')}.sound.volume === 0.3 && localStorage.voiceVolumes.includes('Ana')`), 'not kept');
+    assert(await b.ev(`${person('Ana')}.sound.volume === 0.3 && localStorage.voiceVolumes.includes(${person('Ana')}.code)`), 'not kept');
   });
   await step('sair da voz fecha o microfone, e sair da sala também', async () => {
     await a.ev('window.track = T.state.voice.mic.track');
@@ -81,7 +85,7 @@ scenario('voz', async ({ step, open }) => {
   });
   await step('trocar de sala enquanto o microfone abre', async () => {
     const other = await a.ev('T.newRoomCode()'), last = await a.ev('T.newRoomCode()');
-    await a.ev(`(async () => { await T.join('${other}'); await T.join('${last}'); })()`);
+    await a.ev(`(async () => { await T.join('${other}', { mine: true }); await T.join('${last}', { mine: true }); })()`);
     await a.until("T.state.voice && $('v-join').textContent === 'Sair da voz'");
     await a.ev('window.track = T.state.voice.mic.track');
     await a.click('#leave'); await sleep(1500);

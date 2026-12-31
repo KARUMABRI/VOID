@@ -1,12 +1,17 @@
 # VOID
 
-App para Windows que mostra a tela e o som do PC para os amigos, com conexão direta de um computador para o outro. Também tem chat de voz.
+App para Windows que mostra a tela e o som do PC para os amigos, com conexão direta de um computador para o outro. Também tem chat de voz e grupos.
 
 - Compartilhar a tela inteira ou uma janela, com som e sem o áudio do Discord
-- Chat de voz que começa junto com a sala, com escolha do microfone, redução de ruído e de eco, volume por pessoa e atalho para silenciar
+- Chat de voz que começa junto com a sala, com escolha do microfone, redução de ruído e de eco, volume de 0% a 200% por pessoa e atalho para silenciar
+- Grupos com chat, várias salas, foto e banner (parado, GIF ou vídeo curto), sem servidor: ficam guardados no PC de cada participante
+- Som de entrada à escolha de cada um, na call e nos grupos
+- Spotify na call: quem está na voz ouve o som do Spotify aberto no seu PC, com volume próprio
 - Lista de amigos, com quem está online e o que está jogando
 - Perfil com foto e banner (parados, GIF ou vídeo curto), cores, moldura e recado
-- Sala visível para os amigos, que entram sem código (opcional)
+- Sala visível para os amigos, sem precisar de código (opcional)
+- Você aprova quem entra na sala, e pode criar convites com prazo e limite de pessoas
+- Cada PC prova quem é por uma chave própria, e dois amigos podem comparar um número para ter certeza
 - Cor, fundo e tamanho do app à sua escolha, com controle da reprodução automática
 - Envio de arquivos direto para um amigo, conferidos por SHA-256 na chegada
 - Teste da conexão direta e pedido de caminho ao roteador (UPnP), que dá para desligar em Ajustes
@@ -47,11 +52,13 @@ O GitHub monta o instalador, testa a instalação por cima da versão anterior e
 | Pasta | O que tem |
 | --- | --- |
 | `src/main` | Janela, captura de tela, som, jogos e arquivos (processo principal do Electron) |
-| `src/ui/net` | Conexões, salas, transmissão, voz, amigos e envio de arquivos |
+| `src/ui/net` | Conexões, salas, transmissão, voz, música, amigos, grupos e envio de arquivos |
 | `src/ui/views` | As telas do app |
-| `native` | Auxiliares em C#: som do PC sem o Discord, detecção de jogos, fps com o app minimizado e uso da placa de vídeo |
+| `native` | Auxiliares em C#: som do PC sem o Discord, música que está tocando, detecção de jogos, fps com o app minimizado e uso da placa de vídeo |
 | `test` | Testes automáticos |
 
 O app se chamava Telinha. O nome antigo continua na pasta de dados, no `appId` e nos endereços de rede de propósito: trocar faria todo mundo perder o perfil e os amigos.
+
+A função do Spotify só captura o som do programa, sem usar a conta nem a API dele. O VOID não tem ligação com o Spotify, e o uso segue os termos de cada conta.
 
 A fonte Inter usa a licença SIL Open Font License, em `src/ui/fonts/LICENSE.txt`. A redução de ruído forte usa a rede [GTCRN](https://github.com/Xiaobin-Rong/gtcrn), pelo pacote [web-noise-suppressor](https://github.com/sapphi-red/web-noise-suppressor), os dois com licença MIT.

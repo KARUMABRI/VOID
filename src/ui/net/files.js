@@ -208,7 +208,7 @@ whenGone((c) => {
 const about = (type, fn) => handle(type, (c, m) => {
   const x = transfers.get(m.id);
   return x?.c === c ? fn(x, m) : undefined;
-});
+}, ['room', 'friend']);
 
 handle('file', (c, m) => {
   const waiting = [...transfers.values()].filter((x) => x.c === c && x.dir === 'in' && x.state === 'offer').length;
@@ -217,7 +217,7 @@ handle('file', (c, m) => {
   const x = create(m.id, c, 'in', String(m.name ?? '').slice(0, 200) || 'arquivo', m.size);
   x.checked = m.sum === true;
   offers.forEach((fn) => fn(x));
-});
+}, ['room', 'friend']);
 about('file-ok', (x) => (x.dir === 'out' && x.state === 'offer' ? startSending(x) : undefined));
 about('file-no', (x) => end(x, 'failed', x.state === 'offer' && x.dir === 'out' ? `${x.who} recusou` : `${x.who} cancelou`));
 about('file-sdp', (x, m) => {

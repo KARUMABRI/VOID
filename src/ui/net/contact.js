@@ -1,5 +1,6 @@
-/* A Contact is one person we are connected to right now, either in the room or
-   from the friends list. Features register the messages they understand. */
+/* A Contact is one person we are connected to right now: in the room, from the
+   friends list, or a "mate", who shares a group with me without being a friend.
+   Features register the messages they understand. */
 import { changed } from '../state.js';
 
 const PING = 3000;
@@ -8,8 +9,8 @@ const SILENCE = 15000; // a crashed PC never says goodbye
 export const SESSION = crypto.randomUUID(); // changes when the app restarts
 export const DEFAULT_COLOR = '#75884a';
 
-const handlers = { room: new Map(), friend: new Map() };
-export function handle(types, fn, scopes = ['room', 'friend']) {
+const handlers = { room: new Map(), friend: new Map(), mate: new Map() };
+export function handle(types, fn, scopes = ['room', 'friend', 'mate']) {
   for (const scope of scopes) for (const t of [types].flat()) handlers[scope].set(t, fn);
 }
 
@@ -21,7 +22,7 @@ export class Contact {
   constructor(scope, key, conn, session, person) {
     Object.assign(this, {
       name: '', bio: '', color: DEFAULT_COLOR, avatar: null, banner: null, game: null, room: null, code: null, style: {}, clips: {},
-      version: 1, files: false, live: null,
+      version: null, files: false, live: null, entrance: 'suave',
       ...person, scope, key, conn, session, spare: null, seen: Date.now(),
     });
   }
@@ -80,18 +81,30 @@ class Book extends Map {
     changed();
   }
 
+  // Lets go of someone without hanging up, because another book takes over.
+  release(key) {
+    const contact = this.get(key);
+    if (!contact) return null;
+    this.delete(key);
+    onLeave.forEach((fn) => fn(contact));
+    return contact;
+  }
+
   broadcast(message) { for (const c of this.values()) c.send(message); }
 }
 
 export const members = new Book('room');  // seat number -> Contact
 export const online = new Book('friend'); // friend code -> Contact
+export const mates = new Book('mate');    // friend code -> Contact, never someone who is in `online`
+export const nearby = (code) => online.get(code) ?? mates.get(code);
 
+// What I'm playing is for friends and the room, not for everyone in a group.
 export function broadcast(...messages) {
-  for (const m of messages) { members.broadcast(m); online.broadcast(m); }
+  for (const m of messages) for (const book of m.t === 'game' ? [members, online] : [members, online, mates]) book.broadcast(m);
 }
 
 setInterval(() => {
-  for (const book of [members, online]) {
+  for (const book of [members, online, mates]) {
     book.broadcast({ t: 'ping' });
     for (const [key, c] of [...book]) if (Date.now() - c.seen > SILENCE) book.drop(key);
   }

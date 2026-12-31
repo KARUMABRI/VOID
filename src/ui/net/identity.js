@@ -37,3 +37,10 @@ export async function verify(pub, text, signature) {
 }
 
 export const identity = await load();
+
+// The same number on both PCs, made from both people's keys. If someone stood in
+// for one of them, the numbers would differ.
+export async function safetyNumber(other) {
+  const bytes = await sha256(`void-check:${[identity.code, other].sort().join('|')}`);
+  return Array.from({ length: 6 }, (_, i) => String(bytes.slice(i * 5, i * 5 + 5).reduce((n, b) => n * 256 + b, 0) % 100000).padStart(5, '0'));
+}

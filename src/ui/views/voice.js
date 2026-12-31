@@ -3,7 +3,8 @@
 import { $, el, memo, icon } from '../util.js';
 import { state, onRender } from '../state.js';
 import { prefs, setPref, MUTE_KEYS } from '../prefs.js';
-import { enterVoice, leaveVoice, isEntering, whenVoiceChanges, toggleMute, toggleDeaf, amSilent, aim } from '../net/voice.js';
+import { enterVoice, leaveVoice, isEntering, whenVoiceChanges, toggleMute, toggleDeaf, amSilent } from '../net/voice.js';
+import { aim } from '../net/speaker.js';
 import { openMic } from '../net/mic.js';
 import { say } from './room.js';
 import { go } from './shell.js';

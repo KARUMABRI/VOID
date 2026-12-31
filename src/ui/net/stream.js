@@ -2,6 +2,7 @@
    sharer; the viewer asks ("watch") and asks again if the picture is lost. */
 import { state, changed } from '../state.js';
 import { Link } from './link.js';
+import { openPcm } from './pcm.js';
 import { members, handle, whenJoined, whenGone } from './contact.js';
 import { beforeLeaving } from './room.js';
 
@@ -16,30 +17,11 @@ export const isQuality = (q) => Object.hasOwn(BITRATE, q);
 
 /* ---------- my screen ---------- */
 
-let audioContext = null, player = null;
-window.desktop.onPcm((bytes) => {
-  if (!player) return;
-  const copy = bytes.slice().buffer;
-  player.port.postMessage(copy, [copy]);
-});
-
-async function pcAudioTrack(mode, sourceId) {
-  audioContext = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
-  await audioContext.audioWorklet.addModule('pcm-worklet.js');
-  player = new AudioWorkletNode(audioContext, 'pcm-player', { numberOfInputs: 0, outputChannelCount: [2] });
-  const out = new MediaStreamAudioDestinationNode(audioContext, { channelCount: 2 });
-  player.connect(out);
-  await window.desktop.startAudio(mode, sourceId);
-  const [track] = out.stream.getAudioTracks();
-  track.contentHint = 'music';
-  return track;
-}
-
+let pcSound = null;
 function stopAudio() {
   window.desktop.stopAudio();
-  player = null;
-  audioContext?.close();
-  audioContext = null;
+  pcSound?.close();
+  pcSound = null;
 }
 
 // sound: 'pc' (everything but Discord), 'window' (that program only) or 'none'
@@ -55,7 +37,10 @@ export async function startShare({ id, label, quality, sound }) {
     const [video] = stream.getVideoTracks();
     video.contentHint = 'motion';
     video.onended = stopShare;
-    if (sound !== 'none') stream.addTrack(await pcAudioTrack(sound, id));
+    if (sound !== 'none') {
+      pcSound = await openPcm('pc', () => window.desktop.startAudio(sound, id));
+      stream.addTrack(pcSound.track);
+    }
     if (!state.room) throw new Error('left the room');
   } catch (e) {
     stream?.getTracks().forEach((t) => t.stop());

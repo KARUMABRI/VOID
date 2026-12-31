@@ -1,10 +1,11 @@
 /* Moving pictures: a GIF or video becomes a short silent clip on this PC. A
    profile only carries the clip's fingerprint; friends who don't have it yet
-   ask for it once and keep it. */
+   ask for it once and keep it. The banner of a group travels the same way,
+   from any member who has it. */
 import { hex } from '../util.js';
 import { changed } from '../state.js';
 import { prefs, whenPrefsChange } from '../prefs.js';
-import { handle, members, online, whenGone } from './contact.js';
+import { handle, members, online, mates, whenGone } from './contact.js';
 
 export const SECONDS = 6;
 const FPS = 24;
@@ -15,8 +16,9 @@ const KEEP = 60;       // clips from other people
 const HASH = /^[0-9a-f]{64}$/;
 
 export const cleanClips = (m) => Object.fromEntries(Object.keys(SIZES).map((kind) => [kind, HASH.test(m?.[kind]) ? m[kind] : null]));
-let mine = () => [];
-export const ownClips = (fn) => { mine = fn; }; // profile.js says which ones I use
+const owners = [];
+export const ownClips = (fn) => owners.push(fn); // the ones my profile and my groups use: kept, and given to whoever asks
+const mine = () => owners.flatMap((fn) => fn());
 
 /* ---------- making one ---------- */
 
@@ -141,9 +143,17 @@ async function store(mode, work) {
 
 const fingerprint = async (bytes) => hex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)));
 
-const urls = new Map(); // hash -> address to play it from, or null when it isn't here (yet)
-const ready = (hash, bytes) => { if (!urls.get(hash)) urls.set(hash, URL.createObjectURL(new Blob([bytes], { type: 'video/webm' }))); changed(); };
+const isAt = (bytes, at, ...values) => values.every((b, i) => bytes[at + i] === b);
+function kindOf(bytes) { // what the first bytes say it is
+  if (isAt(bytes, 0, 0x1a, 0x45, 0xdf, 0xa3)) return 'video/webm';
+  return isAt(bytes, 0, 0x52, 0x49, 0x46, 0x46) && isAt(bytes, 8, 0x57, 0x45, 0x42, 0x50) ? 'image/webp' : null;
+}
 
+const urls = new Map(); // hash -> address to play it from, or null when it isn't here (yet)
+const ready = (hash, bytes) => { if (!urls.get(hash)) urls.set(hash, URL.createObjectURL(new Blob([bytes], { type: kindOf(new Uint8Array(bytes, 0, 12)) }))); changed(); };
+
+const fromBase64 = (text) => Uint8Array.from(atob(text), (ch) => ch.charCodeAt(0));
+export const keepPicture = (dataUrl) => save(fromBase64(dataUrl.split(',')[1]).buffer);
 async function save(bytes) {
   const hash = await fingerprint(bytes);
   await store('readwrite', (s) => {
@@ -159,7 +169,7 @@ async function save(bytes) {
   return hash;
 }
 
-async function find(hash) {
+export async function find(hash) {
   if (urls.get(hash)) return true;
   const row = await store('readonly', (s) => s.get(hash)).catch(() => null);
   if (row) ready(hash, row.bytes);
@@ -175,17 +185,21 @@ export function clipUrl(hash) {
 /* ---------- asking and answering ---------- */
 
 const asking = new Map(); // hash -> { from: contact, parts }
+export const isAsking = (hash) => asking.has(hash);
+export function askFor(c, hash) {
+  asking.set(hash, { from: c, parts: [] });
+  c.send({ t: 'clip?', hash });
+}
 
 export async function wantClips(c) {
   if (prefs.autoplay === 'never') return; // nothing to play, nothing to download
-  for (const [hash, a] of asking) if (a.from === c && !Object.values(c.clips).includes(hash)) asking.delete(hash);
+  for (const [hash, a] of asking) if (a.from === c && !Object.values(c.clips).includes(hash) && !mine().includes(hash)) asking.delete(hash);
   for (const hash of Object.values(c.clips)) {
     if (!hash || asking.has(hash) || await find(hash) || asking.has(hash)) continue;
-    asking.set(hash, { from: c, parts: [] });
-    c.send({ t: 'clip?', hash });
+    askFor(c, hash);
   }
 }
-const everyone = () => [...members.values(), ...online.values()];
+const everyone = () => [...members.values(), ...online.values(), ...mates.values()];
 whenPrefsChange((key) => { if (key === 'autoplay') everyone().forEach(wantClips); });
 whenGone((c) => {
   for (const [hash, a] of asking) if (a.from === c) asking.delete(hash);
@@ -198,9 +212,15 @@ handle('clip', async (c, m) => {
   a.parts.push(m.d);
   if (a.parts.length < m.n) return;
   asking.delete(m.hash);
-  const bytes = Uint8Array.from(atob(a.parts.join('')), (ch) => ch.charCodeAt(0));
-  const isWebm = [0x1a, 0x45, 0xdf, 0xa3].every((b, i) => bytes[i] === b);
-  if (isWebm && bytes.length <= LARGEST && await fingerprint(bytes) === m.hash) await save(bytes.buffer);
+  const bytes = fromBase64(a.parts.join(''));
+  if (kindOf(bytes) && bytes.length <= LARGEST && await fingerprint(bytes) === m.hash) await save(bytes.buffer);
+});
+
+// They don't have it after all.
+handle('clip!', (c, m) => {
+  if (asking.get(m.hash)?.from !== c) return;
+  asking.delete(m.hash);
+  (c.without ??= new Set()).add(m.hash);
 });
 
 handle('clip?', (c, m) => {
@@ -214,7 +234,7 @@ handle('clip?', (c, m) => {
 // Gently, so calls and pings on the same line are never held up.
 async function send(c, hash) {
   const row = await store('readonly', (s) => s.get(hash));
-  if (!row) return;
+  if (!row) { c.send({ t: 'clip!', hash }); return; }
   const bytes = new Uint8Array(row.bytes);
   const SLICE = PART / 4 * 3;
   const n = Math.ceil(bytes.length / SLICE);

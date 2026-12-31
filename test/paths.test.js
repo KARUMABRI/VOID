@@ -62,12 +62,12 @@ scenario('caminhos', async ({ step, open: start }) => {
   await step('sem ligação possível, os dois são avisados', async () => {
     await a.click('#create'); await a.until('T.state.room');
     await b.type('code', await a.ev('T.state.room.code')); await b.click('#enter');
-    const ms = await Promise.all([a, b].map((x) => x.until("$('stage').innerText.includes('não consegui ligar vocês')", 30000)));
+    const ms = await Promise.all([[a, 'stage'], [b, 'home-status']].map(([x, id]) => x.until(`$('${id}').innerText.includes('não consegui ligar vocês')`, 30000)));
     await b.shot('paths-room');
     return `${Math.round(Math.max(...ms) / 1000)} s`;
   });
   await step('sozinho de verdade, não há aviso falso', async () => {
-    await b.click('#leave'); await a.click('#leave'); await b.click('#create'); await b.until('T.state.room'); await sleep(17000);
+    await b.click('#enter'); await b.until('!T.state.waiting'); await a.click('#leave'); await b.click('#create'); await b.until('T.state.room'); await sleep(17000);
     assert(await b.ev("$('stage').innerText.includes('Só você')"), 'false alarm');
   });
   await step('teste de conexão nos Ajustes', async () => {

@@ -5,8 +5,11 @@ import { syncList } from '../motion.js';
 import { DEFAULT_COLOR, online } from '../net/contact.js';
 import { identity } from '../net/identity.js';
 import { roomText, canEnter } from '../net/open-room.js';
-import { friends, blocked, requests, ask, acceptRequest, refuseRequest, removeFriend, normalCode, invite, onFriendNews, reachable } from '../net/friends.js';
+import { friends, blocked, requests, ask, acceptRequest, refuseRequest, removeFriend, normalCode, onFriendNews, reachable } from '../net/friends.js';
+import { callFriend } from '../net/door.js';
+import { readInvite } from '../net/groups.js';
 import { looks, summary } from './person.js';
+import { openMake } from './group-dialogs.js';
 import { openPerson, isInRoom } from './dialog.js';
 import { enter, createRoom } from './home.js';
 import { toast, close, getAttention } from './toasts.js';
@@ -16,7 +19,7 @@ import { copyButton, go } from './shell.js';
 export async function inviteFriend(code) {
   const { name } = friends.get(code);
   if (!state.room && !await createRoom()) return;
-  invite(code, state.room.code);
+  await callFriend(code);
   toast(online.get(code) ?? friends.get(code), `Convite enviado. ${name} recebe um aviso para entrar na sala.`);
 }
 
@@ -46,8 +49,8 @@ function render() {
   group('requests', [...requests.values()], () => 'Quer ser seu amigo', (p) => [button('Recusar', () => answer(p, refuseRequest)), button('Aceitar', () => answer(p, acceptRequest), 'primary')]);
   group('online', accepted.filter((f) => online.has(f.code)).map((f) => online.get(f.code)),
     (c) => roomText(c) ?? (c.game ? `Jogando ${c.game.name}${elapsed(c.game.since) ? `, há ${elapsed(c.game.since)}` : ''}` : c.bio || 'Online'),
-    (c) => (canEnter(c) ? [button('Entrar na sala', () => enter(c.room.code), 'primary')] : isInRoom(c.code) ? [] : [button('Chamar para a sala', () => inviteFriend(c.code))]),
-    (c) => [isInRoom(c.code), canEnter(c) && c.room]);
+    (c) => (canEnter(c) ? [button('Entrar na sala', () => enter(c.room.code), 'primary')] : isInRoom(c.code) || state.room?.group ? [] : [button('Chamar para a sala', () => inviteFriend(c.code))]),
+    (c) => [isInRoom(c.code), !!state.room?.group, canEnter(c) && c.room]);
   group('offline', accepted.filter((f) => !online.has(f.code)),
     (f) => { if (blocked.has(f.code)) return 'A ligação direta falhou. Vejam Conexão em Ajustes, nos dois PCs'; const t = f.lastSeen && elapsed(f.lastSeen); return t ? `Visto há ${t}` : 'Visto agora há pouco'; }, () => []);
   group('asked', list.filter((f) => f.status === 'asked'), (f) => (blocked.has(f.code) ? 'O VOID dessa pessoa está aberto, mas a ligação direta falhou. Vejam Conexão em Ajustes, nos dois PCs' : 'O pedido chega quando a pessoa abrir o VOID'),
@@ -62,6 +65,7 @@ $('my-code').textContent = identity.code;
 copyButton($('copy-me'), $('copy-me-icon'), () => identity.code);
 $('add').onsubmit = (e) => {
   e.preventDefault();
+  if (readInvite($('add-code').value)) { openMake($('add-code').value); $('add-code').value = ''; return; }
   const code = normalCode($('add-code').value);
   const result = code ? ask(code) : 'bad';
   $('add-status').textContent = {
@@ -84,7 +88,7 @@ onFriendNews((kind, p) => {
   } else if (kind === 'invite') {
     const text = 'Te chamou para uma sala';
     if (state.room?.code === p.room) return;
-    toast(person, text, { key: `invite-${p.code}`, seconds: 120, actions: [['Agora não'], ['Entrar', () => enter(p.room), 'primary']] });
+    toast(person, text, { key: `invite-${p.code}`, seconds: 120, actions: [['Agora não'], ['Entrar', () => enter(p.room, p.ticket), 'primary']] });
     getAttention(person, text);
   } else if (kind === 'accepted') { toast(person, 'Agora vocês são amigos'); chime('notice'); }
   else if (kind === 'refused') { toast(person, 'O pedido de amizade foi recusado'); chime('notice'); }

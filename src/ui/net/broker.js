@@ -67,7 +67,7 @@ function waitFor(conn, what, { isThere = () => true, onBlocked, onEnd = () => {}
 
 // Calls another id.
 const calling = new Map(); // id -> attempts that haven't opened yet
-export function dial(peer, id, setup, { what, onBlocked = () => {} }) {
+export function dial(peer, id, setup, { what, onBlocked = () => {}, onMissing = () => {} }) {
   if (!peer.open) return;
   const conn = peer.connect(id, { serialization: 'json', reliable: true });
   if (!conn) return;
@@ -80,6 +80,7 @@ export function dial(peer, id, setup, { what, onBlocked = () => {} }) {
     forget(conn);
     end();
     conn.close();
+    onMissing();
   };
   peer.on('error', onError);
   const { end, finish } = waitFor(conn, `${what}, eu chamei`, {

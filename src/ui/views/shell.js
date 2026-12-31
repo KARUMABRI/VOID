@@ -9,16 +9,17 @@ import { requests } from '../net/friends.js';
 import { looks, summary } from './person.js';
 import { openPerson } from './dialog.js';
 
-const VIEWS = ['room', 'friends', 'settings', 'profile'];
+const TABS = ['room', 'friends', 'settings'];
+const VIEWS = [...TABS, 'profile', 'group'];
 
 function showView() {
-  VIEWS.forEach((v, i) => {
-    $(`view-${v}`).hidden = v !== state.view;
-    const button = document.querySelector(`[data-view=${v}]`);
-    if (v === state.view) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
-    if (v === state.view && v !== 'profile') $('tabs').style.setProperty('--tab', i);
-  });
-  $('tabs').style.setProperty('--tab-on', state.view === 'profile' ? 0 : 1);
+  for (const v of VIEWS) $(`view-${v}`).hidden = v !== state.view;
+  for (const button of document.querySelectorAll('[data-view]')) {
+    if (button.dataset.view === state.view) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
+  }
+  const tab = TABS.indexOf(state.view);
+  if (tab >= 0) $('tabs').style.setProperty('--tab', tab);
+  $('tabs').style.setProperty('--tab-on', tab >= 0 ? 1 : 0);
 }
 
 // "then" runs once the page is there, to scroll to something in it.
@@ -49,7 +50,7 @@ for (const button of document.querySelectorAll('[data-close]')) button.onclick =
 for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListener('mousedown', (e) => { if (e.target === dialog) dialog.close(); });
 
 onRender(() => {
-  memo($('rail-me'), looks(profile), () => summary(profile));
+  memo($('rail-me'), looks(profile), () => summary(profile, undefined, profile.name || 'Seu perfil'));
   $('request-count').hidden = !requests.size;
   $('request-count').textContent = requests.size;
   syncList($('rail-friends'), [...online.values()], (c) => c.key,
