@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webFrame } = require('electron');
 
 contextBridge.exposeInMainWorld('desktop', {
   sources: () => ipcRenderer.invoke('sources'),
@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('desktop', {
   startAudio: (mode, id) => ipcRenderer.invoke('audio-start', mode, id),
   stopAudio: () => ipcRenderer.invoke('audio-stop'),
   sharing: (on) => ipcRenderer.invoke('sharing', on),
+  zoom: (factor) => webFrame.setZoomFactor(factor),
   copy: (text) => ipcRenderer.invoke('copy', text),
   onGame: (fn) => {
     ipcRenderer.on('game', (_e, game) => fn(game));

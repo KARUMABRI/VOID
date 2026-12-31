@@ -1,7 +1,10 @@
-// Movement. With "reduce motion" on in Windows, everything just happens.
+// Movement. With "reduce motion" on in Windows, or animations off in the
+// settings, everything just happens.
+import { prefs } from './prefs.js';
+
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const GLIDE = 'cubic-bezier(.22, 1, .36, 1)';
-const still = () => calm.matches || document.hidden;
+const still = () => calm.matches || !prefs.motion || document.hidden;
 
 /* Applies a layout change and lets elements with a view-transition-name travel
    from their old place to the new one. */

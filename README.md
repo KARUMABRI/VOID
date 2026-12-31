@@ -4,7 +4,9 @@ App para Windows que mostra a tela e o som do PC para os amigos, com conexão di
 
 - Compartilhar a tela inteira ou uma janela, com som e sem o áudio do Discord
 - Lista de amigos, com quem está online e o que está jogando
-- Perfil com foto, banner, cor e recado
+- Perfil com foto e banner (parados, GIF ou vídeo curto), cores, moldura e recado
+- Sala visível para os amigos, que entram sem código (opcional)
+- Cor, fundo e tamanho do app à sua escolha, com controle da reprodução automática
 - Envio de arquivos direto para um amigo
 - Atualização automática
 

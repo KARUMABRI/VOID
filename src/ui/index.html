@@ -13,16 +13,20 @@
   <symbol id="i-side" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="4"/><path d="M9 4v16"/></symbol>
   <symbol id="i-update" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3.5v4.5h-4.5"/><path d="M12 8.5v6.5m0 0-2.6-2.6M12 15l2.6-2.6"/></symbol>
   <symbol id="i-friends" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20.5c.5-4 3-6 7-6s6.5 2 7 6M16 4.300a4 4 0 0 1 0 7.4M18.5 15c2 .8 3.2 2.6 3.5 5.5"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M3 7h9m6 0h3M3 17h3m6 0h9"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M16 4.5A2.5 2.5 0 0 0 13.5 3H6a3 3 0 0 0-3 3v7.5A2.5 2.5 0 0 0 4.5 16"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></symbol>
   <symbol id="i-file" viewBox="0 0 24 24"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"/></symbol>
 </svg>
+
+<canvas id="backdrop" width="96" height="60" aria-hidden="true"></canvas>
 
 <nav id="rail">
   <div id="brand"><img src="logo.svg" alt="">VOID</div>
   <div id="tabs">
     <button data-view="room" title="Sala"><svg class="icon"><use href="#i-room"/></svg>Sala</button>
     <button data-view="friends" title="Amigos"><svg class="icon"><use href="#i-friends"/></svg>Amigos<i id="request-count" hidden></i></button>
+    <button data-view="settings" title="Ajustes"><svg class="icon"><use href="#i-settings"/></svg>Ajustes</button>
   </div>
   <h2 id="rail-title">Online</h2>
   <div id="rail-friends"></div>
@@ -39,9 +43,11 @@
           <p class="hint">Com o som do PC, direto de um computador para o outro. A conversa continua no Discord.</p>
           <label>Seu nome <input id="name" maxlength="24" required autocomplete="off"></label>
           <button type="button" class="primary" id="create">Criar uma sala</button>
+          <label class="inline" title="Quem está na sua lista de amigos vê a sala e entra sem código"><span>Deixar a sala visível para os amigos</span><input type="checkbox" class="switch" id="open-next"></label>
           <label>Ou entre com um código
             <span class="joined"><input id="code" maxlength="40" placeholder="abcd-efgh-jkmn" autocomplete="off" spellcheck="false"><button id="enter">Entrar</button></span>
           </label>
+          <ul id="open-rooms" class="people-list box" aria-label="Salas dos seus amigos" hidden></ul>
           <p id="home-status" role="status"></p>
         </form>
         <div id="display" aria-hidden="true"><div id="display-glow"></div><div id="display-screen"></div></div>
@@ -50,6 +56,7 @@
         <header class="bar-top">
           <button id="copy" title="Copiar o código da sala"><code id="room-code"></code><span id="copy-icon"></span></button>
           <ul id="people" aria-label="Pessoas na sala"></ul>
+          <label id="open-row" class="inline" title="Quem está na sua lista de amigos vê a sala e entra sem código"><span>Visível para amigos</span><input type="checkbox" class="switch" id="open-now"></label>
           <button id="leave">Sair</button>
         </header>
         <div id="stage"></div>
@@ -79,6 +86,31 @@
       <p id="no-friends" class="hint">Sua lista está vazia. Mande seu código para um amigo no Discord ou cole o dele aqui em cima.</p>
     </section>
 
+    <section id="view-settings" class="scroll" hidden>
+      <h1>Ajustes</h1>
+      <div class="group"><h2>Cor do app</h2><div class="box">
+        <div id="s-theme" class="swatches" role="radiogroup" aria-label="Cor do app"></div>
+        <div id="s-own">
+          <label class="setting"><span>Tom</span><input type="range" id="s-hue" min="0" max="360" step="1"></label>
+          <label class="setting"><span>Intensidade</span><input type="range" id="s-strength" min="0" max="1.6" step="0.05"></label>
+        </div>
+      </div></div>
+      <div class="group"><h2>Fotos e banners animados</h2><div class="box">
+        <div class="setting"><span>Reprodução automática</span><div id="s-autoplay" class="segments" role="radiogroup" aria-label="Reprodução automática"></div></div>
+        <label class="setting" id="s-away-row"><span>Pausar quando eu estiver em outro programa</span><input type="checkbox" class="switch" id="s-away"></label>
+      </div><p id="s-autoplay-hint" class="hint"></p></div>
+      <div class="group"><h2>Aparência</h2><div class="box">
+        <div class="setting"><span>Fundo</span><div id="s-background" class="segments" role="radiogroup" aria-label="Fundo"></div></div>
+        <div class="setting"><span>Tamanho</span><div id="s-size" class="segments" role="radiogroup" aria-label="Tamanho"></div></div>
+        <label class="setting"><span>Desfoques</span><input type="checkbox" class="switch" id="s-blur"></label>
+        <label class="setting"><span>Animações do app</span><input type="checkbox" class="switch" id="s-motion"></label>
+      </div></div>
+      <div class="group"><h2>Sons</h2><div class="box">
+        <label class="setting"><span>Sons da sala e dos avisos</span><input type="checkbox" class="switch" id="p-sounds"></label>
+      </div></div>
+      <div class="ending"><p id="version" class="hint"></p><button id="s-reset">Voltar ao visual original</button></div>
+    </section>
+
     <section id="view-profile" class="scroll" hidden>
       <h1>Seu perfil</h1>
       <div id="profile-body">
@@ -87,18 +119,23 @@
           <div class="box">
             <div class="setting"><span>Foto</span><button id="avatar-clear" aria-label="Remover foto">Remover</button><button id="avatar-pick" aria-label="Trocar foto">Trocar</button></div>
             <div class="setting"><span>Banner</span><button id="banner-clear" aria-label="Remover banner">Remover</button><button id="banner-pick" aria-label="Trocar banner">Trocar</button></div>
-            <label class="setting"><span>Cor</span><input type="color" id="p-color"></label>
           </div>
-          <input type="file" id="avatar-file" accept="image/*" hidden>
-          <input type="file" id="banner-file" accept="image/*" hidden>
+          <p class="hint">Vale foto, GIF ou vídeo. De um vídeo entram os primeiros 6 segundos, sem som.</p>
+          <div class="box">
+            <label class="setting"><span>Cor</span><input type="color" id="p-color"></label>
+            <div class="setting"><label for="p-two">Misturar com outra cor</label><input type="color" id="p-color2" aria-label="Segunda cor"><input type="checkbox" class="switch" id="p-two"></div>
+            <label class="setting"><span>Moldura da foto</span><select id="p-frame"><option value="none">Sem moldura</option><option value="ring">Anel</option><option value="glow">Brilho</option><option value="spin">Anel girando</option></select></label>
+            <label class="setting"><span>Formato da foto</span><select id="p-shape"><option value="circle">Círculo</option><option value="soft">Quadrado suave</option><option value="hexagon">Hexágono</option></select></label>
+            <label class="setting"><span>Pintar o cartão com as suas cores</span><input type="checkbox" class="switch" id="p-tint"></label>
+          </div>
+          <input type="file" id="avatar-file" accept="image/*,video/*" hidden>
+          <input type="file" id="banner-file" accept="image/*,video/*" hidden>
           <div class="box"><label class="setting"><span>Nome</span><input id="p-name" maxlength="24" autocomplete="off"></label></div>
           <div class="box"><textarea id="p-bio" maxlength="160" rows="3" placeholder="Um recado para os amigos" aria-label="Recado"></textarea></div>
           <div class="box">
             <label class="setting"><span>Mostrar aos amigos o que estou jogando</span><input type="checkbox" class="switch" id="p-game"></label>
-            <label class="setting"><span>Sons da sala e dos avisos</span><input type="checkbox" class="switch" id="p-sounds"></label>
           </div>
           <p id="p-status" role="status"></p>
-          <p id="version" class="hint"></p>
         </div>
       </div>
     </section>

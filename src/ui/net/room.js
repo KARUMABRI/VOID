@@ -11,7 +11,7 @@ const RECALL = 8000;
 
 export const newRoomCode = () => randomCode(3);
 
-export async function join(rawCode) {
+export async function join(rawCode, { mine = false, open = false } = {}) {
   const code = rawCode.trim().toLowerCase();
   if (state.room) leave();
   const prefix = `telinha-${hex(await sha256(`room:${code}`)).slice(0, 32)}-`;
@@ -21,7 +21,7 @@ export async function join(rawCode) {
   if (!peer) return 'full';
   if (state.room) { peer.destroy(); return 'ok'; }
 
-  const room = state.room = { code, prefix, auth, seat, peer };
+  const room = state.room = { code, prefix, auth, seat, peer, mine, open };
   localStorage.code = code;
   const stopPeer = keepPeer(peer);
   onIncoming(peer, (conn) => {

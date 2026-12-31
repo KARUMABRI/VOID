@@ -3,6 +3,7 @@
 import { changed } from '../state.js';
 import { handle, broadcast, DEFAULT_COLOR } from './contact.js';
 import { identity } from './identity.js';
+import { cleanClips, isMoving, makeClip, ownClips, wantClips } from './clips.js';
 
 export const IMAGES = { avatar: { w: 256, h: 256 }, banner: { w: 1020, h: 340 } };
 const PROTOCOL = 2;
@@ -12,10 +13,22 @@ const MAX_PARTS = 40;
 export const cleanName = (n) => String(n ?? '').trim().slice(0, 24) || 'Amigo';
 export const cleanColor = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : DEFAULT_COLOR);
 
+export const FRAMES = ['none', 'ring', 'glow', 'spin'];
+export const SHAPES = ['circle', 'soft', 'hexagon'];
+export const cleanStyle = (s) => ({
+  color2: /^#[0-9a-f]{6}$/i.test(s?.color2) ? s.color2 : null, // null: just the one colour
+  frame: FRAMES.includes(s?.frame) ? s.frame : 'none',
+  shape: SHAPES.includes(s?.shape) ? s.shape : 'circle',
+  tint: s?.tint === true,
+});
+
 export const profile = { name: '', bio: '', color: DEFAULT_COLOR, avatar: null, banner: null, showGame: true };
 try { Object.assign(profile, JSON.parse(localStorage.profile || '{}')); } catch { /* start fresh */ }
 profile.name ||= localStorage.name || '';
 profile.game = null;
+profile.style = cleanStyle(profile.style);
+profile.clips = cleanClips(profile.clips);
+ownClips(() => Object.values(profile.clips));
 if (profile.color === '#ffc247') profile.color = DEFAULT_COLOR; // the default before 2.1
 
 export function saveProfile() {
@@ -27,7 +40,7 @@ export const shownGame = (p) => (p === profile && !p.showGame ? null : p.game);
 
 /* ---------- sending ---------- */
 
-export const textPart = () => ({ t: 'profile', v: PROTOCOL, files: true, code: identity.code, name: profile.name, bio: profile.bio, color: profile.color });
+export const textPart = () => ({ t: 'profile', v: PROTOCOL, files: true, code: identity.code, name: profile.name, bio: profile.bio, color: profile.color, style: profile.style, clips: profile.clips });
 export function gamePart() {
   const g = shownGame(profile);
   return { t: 'game', name: g?.name ?? null, ms: g ? Date.now() - g.since : 0 }; // elapsed: clocks differ between PCs
@@ -54,11 +67,14 @@ export function setName(name) {
   publish(textPart());
 }
 
-export async function setImage(kind, file) {
-  if (!file) profile[kind] = null;
-  else {
+// A picture, a GIF or a video; null removes it. Everyone gets a still, which is
+// what versions before 2.5 show, and the clip goes to whoever asks for it.
+export async function setImage(kind, file, onProgress) {
+  if (!file) { profile[kind] = null; profile.clips[kind] = null; } else {
     const { w, h } = IMAGES[kind];
-    const bitmap = await createImageBitmap(file);
+    const moving = await isMoving(file) ? await makeClip(kind, file, onProgress) : null;
+    const bitmap = await createImageBitmap(moving?.still ?? file);
+    profile.clips[kind] = moving?.hash ?? null;
     const k = Math.max(w / bitmap.width, h / bitmap.height); // fill, cropping from the centre
     const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
     const ctx = canvas.getContext('2d');
@@ -70,7 +86,7 @@ export async function setImage(kind, file) {
       if (profile[kind].length <= PART * MAX_PARTS) break;
     }
   }
-  return publish(...imageParts(kind));
+  return publish(textPart(), ...imageParts(kind));
 }
 
 /* ---------- receiving: all of it comes from another PC, so check it ---------- */
@@ -83,10 +99,13 @@ handle('profile', (c, m) => {
   c.name = cleanName(m.name);
   c.bio = String(m.bio ?? '').slice(0, 160);
   c.color = cleanColor(m.color);
+  c.style = cleanStyle(m.style);
+  c.clips = cleanClips(m.clips);
   c.files = m.files === true;
   c.version = Number.isInteger(m.v) ? m.v : 1;
   if (c.scope === 'room') c.code = /^[a-z2-9]{4}(-[a-z2-9]{4}){3}$/.test(m.code) ? m.code : null;
   updated(c);
+  wantClips(c);
 });
 
 handle('game', (c, m) => {

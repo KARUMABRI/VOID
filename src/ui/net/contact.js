@@ -20,7 +20,7 @@ export const whenGone = (fn) => onLeave.push(fn);
 export class Contact {
   constructor(scope, key, conn, session, person) {
     Object.assign(this, {
-      name: '', bio: '', color: DEFAULT_COLOR, avatar: null, banner: null, game: null, code: null,
+      name: '', bio: '', color: DEFAULT_COLOR, avatar: null, banner: null, game: null, room: null, code: null, style: {}, clips: {},
       version: 1, files: false, live: null,
       ...person, scope, key, conn, session, spare: null, seen: Date.now(),
     });

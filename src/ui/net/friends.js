@@ -158,8 +158,8 @@ function connected(code, conn) {
   const f = friends.get(code);
   f.status = 'friend';
   f.lastSeen = Date.now();
-  const { name, color, bio, avatar } = f;
-  const c = online.connect(code, conn, conn.session, { name, color, bio, avatar, code });
+  const { name, color, bio, avatar, style, clips } = f;
+  const c = online.connect(code, conn, conn.session, { name, color, bio, avatar, code, ...(style && { style }), ...(clips && { clips }) });
   wholeProfile().forEach((part) => c.send(part));
   save();
 }
@@ -204,9 +204,10 @@ function friendMessage(code, conn, session, m) {
 whenProfileArrives((c) => {
   const f = c.scope === 'friend' && friends.get(c.key);
   if (!f) return;
-  const { name, color, bio, avatar } = c;
-  if (f.name === name && f.color === color && f.bio === bio && f.avatar === avatar) return;
-  Object.assign(f, { name, color, bio, avatar });
+  const { name, color, bio, avatar, style, clips } = c;
+  const now = { name, color, bio, avatar, style, clips };
+  if (Object.entries(now).every(([k, v]) => JSON.stringify(f[k]) === JSON.stringify(v))) return;
+  Object.assign(f, now);
   save();
 });
 

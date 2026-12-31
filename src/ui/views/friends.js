@@ -4,6 +4,7 @@ import { state, changed, onRender } from '../state.js';
 import { syncList } from '../motion.js';
 import { DEFAULT_COLOR, online } from '../net/contact.js';
 import { identity } from '../net/identity.js';
+import { roomText, canEnter } from '../net/open-room.js';
 import { friends, requests, ask, acceptRequest, refuseRequest, removeFriend, normalCode, invite, onFriendNews, reachable } from '../net/friends.js';
 import { looks, summary } from './person.js';
 import { openPerson, isInRoom } from './dialog.js';
@@ -44,9 +45,9 @@ function render() {
   const accepted = list.filter((f) => f.status === 'friend');
   group('requests', [...requests.values()], () => 'Quer ser seu amigo', (p) => [button('Recusar', () => answer(p, refuseRequest)), button('Aceitar', () => answer(p, acceptRequest), 'primary')]);
   group('online', accepted.filter((f) => online.has(f.code)).map((f) => online.get(f.code)),
-    (c) => (c.game ? `Jogando ${c.game.name}${elapsed(c.game.since) ? `, há ${elapsed(c.game.since)}` : ''}` : c.bio || 'Online'),
-    (c) => (isInRoom(c.code) ? [] : [button('Chamar para a sala', () => inviteFriend(c.code))]),
-    (c) => [isInRoom(c.code)]);
+    (c) => roomText(c) ?? (c.game ? `Jogando ${c.game.name}${elapsed(c.game.since) ? `, há ${elapsed(c.game.since)}` : ''}` : c.bio || 'Online'),
+    (c) => (canEnter(c) ? [button('Entrar na sala', () => enter(c.room.code), 'primary')] : isInRoom(c.code) ? [] : [button('Chamar para a sala', () => inviteFriend(c.code))]),
+    (c) => [isInRoom(c.code), canEnter(c) && c.room]);
   group('offline', accepted.filter((f) => !online.has(f.code)),
     (f) => { const t = f.lastSeen && elapsed(f.lastSeen); return t ? `Visto há ${t}` : 'Visto agora há pouco'; }, () => []);
   group('asked', list.filter((f) => f.status === 'asked'), () => 'O pedido chega quando a pessoa abrir o VOID',

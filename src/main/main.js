@@ -4,7 +4,7 @@ const path = require('path');
 require('./data-folder')(app);
 
 const UI = path.join(__dirname, '..', 'ui');
-const COLORS = { background: '#14170f', symbols: '#a8ae9b' };
+const COLORS = { background: '#14170f', overlay: '#00000000', symbols: '#adadad' }; // the page picks its own colours
 
 // Direct connections need the real LAN addresses (also makes Radmin/Tailscale work).
 app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns');
@@ -18,7 +18,7 @@ function createWindow() {
     backgroundColor: COLORS.background,
     title: 'VOID',
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: COLORS.background, symbolColor: COLORS.symbols, height: 44 },
+    titleBarOverlay: { color: COLORS.overlay, symbolColor: COLORS.symbols, height: 44 },
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       backgroundThrottling: false, // keep streaming while a game covers the window

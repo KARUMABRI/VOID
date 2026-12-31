@@ -43,7 +43,7 @@ function updateTile(t, c, count) {
   if (t.video.srcObject !== stream) t.video.srcObject = stream;
   t.video.hidden = t.bar.hidden = !showing;
   t.invite.hidden = t.haze.hidden = showing;
-  memo(t.haze, [c.color, c.banner], () => [banner(c)]);
+  memo(t.haze, [c.color, c.style, c.banner], () => [banner(c, { still: true })]);
   t.repairing.hidden = !showing || c.in.connected;
   t.big.hidden = count < 2;
   t.big.textContent = state.focus === c ? 'Ver todas' : 'Ampliar';
@@ -97,10 +97,10 @@ function layOut() {
   stage.style.setProperty('--rows', Math.max(4, list.length - 1));
   for (const [c, tile] of tiles) { tile.classList.toggle('big', state.focus === c); updateTile(tile, c, list.length); }
   stage.querySelector('.empty')?.remove();
-  if (!list.length && !state.share) {
+  if (state.room && !list.length && !state.share) {
     stage.append(el('div', { className: 'empty' }, ...(members.size
       ? [el('h2', { textContent: 'Ninguém está mostrando a tela' }), 'Quando alguém começar, a tela aparece aqui.']
-      : [el('h2', { textContent: 'Só você por enquanto' }), 'Copie o código e mande no Discord, ou chame alguém pela aba Amigos.'])));
+      : [el('h2', { textContent: 'Só você por enquanto' }), state.room?.open ? 'Seus amigos já veem a sala e podem entrar. Para os outros, mande o código no Discord.' : 'Copie o código e mande no Discord, ou chame alguém pela aba Amigos.'])));
   }
 }
 
@@ -108,7 +108,7 @@ let shape = null;
 function renderStage() {
   const list = live();
   if (!list.includes(state.focus) || list.length < 2) state.focus = null;
-  const now = [state.room?.code, state.focus?.key, !!state.share, members.size > 0, ...list.map((c) => `${c.key}/${c.session}`)].join();
+  const now = [state.room?.code, state.room?.open, state.focus?.key, !!state.share, members.size > 0, ...list.map((c) => `${c.key}/${c.session}`)].join();
   if (now === shape) { for (const [c, tile] of tiles) updateTile(tile, c, list.length); return; }
   shape = now;
   if (state.view === 'room' && state.room) morph(layOut); else layOut();

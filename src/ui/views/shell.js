@@ -4,11 +4,12 @@ import { state, changed, onRender } from '../state.js';
 import { morph, syncList } from '../motion.js';
 import { profile } from '../net/profile.js';
 import { online } from '../net/contact.js';
+import { roomText } from '../net/open-room.js';
 import { requests } from '../net/friends.js';
 import { looks, summary } from './person.js';
 import { openPerson } from './dialog.js';
 
-const VIEWS = ['room', 'friends', 'profile'];
+const VIEWS = ['room', 'friends', 'settings', 'profile'];
 
 function showView() {
   VIEWS.forEach((v, i) => {
@@ -52,7 +53,7 @@ onRender(() => {
   $('request-count').textContent = requests.size;
   syncList($('rail-friends'), [...online.values()], (c) => c.key,
     (c) => el('button', { className: 'chip', onclick: () => openPerson(c.key) }),
-    (node, c) => { node.title = c.game ? `${c.name}, jogando ${c.game.name}` : c.name; node.ariaLabel = node.title; memo(node, looks(c), () => summary(c)); });
+    (node, c) => { node.title = c.game ? `${c.name}, jogando ${c.game.name}` : c.name; node.ariaLabel = node.title; memo(node, [...looks(c), c.room], () => summary(c, roomText(c) ?? undefined)); });
   $('rail-title').hidden = !online.size;
 });
 showView();

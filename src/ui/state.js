@@ -1,7 +1,7 @@
 // What the whole app shares, and the one way to say "something changed".
 export const state = {
-  view: 'room',  // room | friends | profile
-  room: null,    // { code, peer, slot, prefix, auth, stop }
+  view: 'room',  // room | friends | settings | profile
+  room: null,    // { code, peer, seat, prefix, auth, stop, mine: I opened it, open: friends see it }
   share: null,   // { stream, quality, label }
   focus: null,   // the contact whose screen is enlarged
 };
