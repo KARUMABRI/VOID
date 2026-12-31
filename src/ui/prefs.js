@@ -6,7 +6,7 @@ export const THEMES = { // hue, and how strong the colour is
   ocean: { name: 'Oceano', hue: 235, strength: 1.15 }, violet: { name: 'Violeta', hue: 295, strength: 1.3 },
   rose: { name: 'Rosa', hue: 355, strength: 1.2 }, amber: { name: 'Âmbar', hue: 70, strength: 1.1 },
   graphite: { name: 'Grafite', hue: 121, strength: 0 },
-  glass: { name: 'Liquid Glass', hue: 262, strength: 1 }, // and a look of its own, in css/glass.css
+  glass: { name: 'Liquid Glass', hue: 260, strength: .1 }, // and a look of its own, in css/glass.css
 };
 export const MUTE_KEYS = { '': 'Nenhum', 'CommandOrControl+Shift+M': 'Ctrl + Shift + M', 'Alt+M': 'Alt + M', F8: 'F8', F9: 'F9', Insert: 'Insert' };
 export const CLIP_KEYS = { '': 'Desligado', 'Alt+C': 'Alt + C', 'CommandOrControl+Shift+C': 'Ctrl + Shift + C', F7: 'F7', F10: 'F10' };
