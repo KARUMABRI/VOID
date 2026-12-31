@@ -3,3 +3,6 @@ node_modules/
 dist/
 bin/
 *.exe
+
+# Chave da busca de GIFs (KLIPY). No GitHub ela fica no segredo KLIPY_KEY
+gifs.key

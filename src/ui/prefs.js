@@ -16,13 +16,14 @@ const VALID = {
   theme: (v) => v === 'own' || Object.hasOwn(THEMES, v), hue: between(0, 360), strength: between(0, 1.6),
   background: oneOf('glow', 'plain', 'banner'), blur: isSwitch, motion: isSwitch, size: oneOf(90, 100, 110, 125),
   approve: oneOf('all', 'strangers', 'none'), autoplay: oneOf('always', 'hover', 'never'), pauseAway: isSwitch, router: isSwitch,
-  mic: isId, speaker: isId, noise: oneOf('off', 'normal', 'strong'), echo: isSwitch, gain: isSwitch, autoVoice: isSwitch, entrances: isSwitch, muteKey: (v) => Object.hasOwn(MUTE_KEYS, v),
+  storage: oneOf(0, 500, 1000, 2000, 5000, 10000, 20000, 50000), mic: isId, speaker: isId, noise: oneOf('off', 'normal', 'strong'), echo: isSwitch, gain: isSwitch, autoVoice: isSwitch, entrances: isSwitch, muteKey: (v) => Object.hasOwn(MUTE_KEYS, v),
 };
 
 const DEFAULTS = {
   theme: 'moss', hue: 235, strength: 1, background: 'glow', blur: true, motion: true, size: 100,
   approve: 'all', // who waits for my answer before coming into my room
   autoplay: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'hover' : 'always', pauseAway: true, router: true,
+  storage: 0, // MB for the photos and files of the groups, 0 for no limit
   mic: '', speaker: '', noise: 'strong', echo: true, gain: true, autoVoice: true, entrances: true, muteKey: '',
 };
 export const prefs = { ...DEFAULTS };

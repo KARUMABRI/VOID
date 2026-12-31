@@ -11,6 +11,7 @@ import { whenVoiceChanges } from '../net/voice.js';
 export const SOUNDS = { // [note in Hz, starts at], in seconds
   leave: [[783.99, 0], [523.25, 0.085]],
   notice: [[1046.5, 0], [1318.51, 0.07], [1567.98, 0.14]],
+  update: [[554.37, 0, { ring: 0.5 }], [830.61, 0.11, { ring: 0.5 }], [1108.73, 0.22, { ring: 0.7 }], [1661.22, 0.33, { ring: 0.9, level: 0.6 }]], // a new version is out
   in: [[587.33, 0], [880, 0.07]], // the voice chat
   out: [[880, 0], [587.33, 0.07]],
   mute: [[440, 0]],

@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: void-file: https://static.klipy.com https://static1.klipy.com https://static2.klipy.com; media-src 'self' blob: mediastream: https://static.klipy.com https://static1.klipy.com https://static2.klipy.com; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://api.klipy.com; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'">
 <title>VOID</title>
 <link rel="icon" href="logo.svg">
 <link rel="stylesheet" href="style.css">
@@ -32,6 +32,9 @@
   <symbol id="i-before" viewBox="0 0 24 24"><path d="M18 6v12l-9-6z" fill="currentColor"/><path d="M6 6v12"/></symbol>
   <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M3.500 8.200A1.700 1.700 0 0 1 5.200 6.500h13.600a1.700 1.700 0 0 1 1.700 1.700v1.900a2 2 0 0 0 0 3.800v1.900a1.700 1.700 0 0 1-1.700 1.700H5.200a1.700 1.700 0 0 1-1.700-1.700v-1.900a2 2 0 0 0 0-3.800zM14 9.500v1.200M14 13.300v1.200"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="m6.500 6.500 11 11M17.500 6.500l-11 11"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m6.500 14.500 5.500-5.500 5.500 5.500"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M13.500 3.500H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9zM13.500 3.500V9H19M9 13.500h6M9 16.800h4"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="m19.500 11.500-7.300 7.300a4.700 4.700 0 0 1-6.700-6.700l7.800-7.800a3.200 3.200 0 0 1 4.500 4.500l-7.700 7.700a1.600 1.600 0 0 1-2.300-2.300l6.900-6.900"/></symbol>
   <symbol id="i-file" viewBox="0 0 24 24"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"/></symbol>
 </svg>
 
@@ -53,10 +56,9 @@
   </div>
   <button data-view="profile" id="rail-me" class="chip" title="Seu perfil"></button>
   <div id="rail-voice" role="group" aria-label="Voz">
-    <button id="v-mic"></button>
-    <button id="v-deaf"></button>
+    <span class="split"><button id="v-mic"></button><button id="v-mic-pick" class="pick" popovertarget="mic-menu" title="Escolher o microfone" aria-label="Escolher o microfone"><svg class="icon"><use href="#i-up"/></svg></button></span>
+    <span class="split"><button id="v-deaf"></button><button id="v-deaf-pick" class="pick" popovertarget="phones-menu" title="Escolher onde ouvir" aria-label="Escolher onde ouvir"><svg class="icon"><use href="#i-up"/></svg></button></span>
     <button id="v-mix" popovertarget="mix-menu" title="Volume de cada pessoa" aria-label="Volume de cada pessoa"><svg class="icon"><use href="#i-mixer"/></svg></button>
-    <button id="v-more" popovertarget="v-menu" title="Escolher o microfone" aria-label="Escolher o microfone"><svg class="icon"><use href="#i-settings"/></svg></button>
   </div>
 </nav>
 <div id="mix-menu" class="menu" popover>
@@ -82,10 +84,15 @@
   <button id="m-open">Abrir o Spotify</button>
   <p id="m-who" class="hint"></p>
 </div>
-<div id="v-menu" class="menu" popover>
-  <label>Microfone <select data-device="mic"></select></label>
-  <label>Ouvir as vozes em <select data-device="speaker"></select></label>
-  <button id="v-all">Mais ajustes de voz</button>
+<div id="mic-menu" class="menu" popover>
+  <h2>Microfone</h2>
+  <div class="devices" data-list="mic" role="radiogroup" aria-label="Microfone"></div>
+  <button class="v-all">Mais ajustes de voz</button>
+</div>
+<div id="phones-menu" class="menu" popover>
+  <h2>Ouvir as vozes em</h2>
+  <div class="devices" data-list="speaker" role="radiogroup" aria-label="Ouvir as vozes em"></div>
+  <button class="v-all">Mais ajustes de voz</button>
 </div>
 
 <div id="page">
@@ -154,7 +161,9 @@
       </header>
       <div id="g-chat">
         <ol id="g-messages" tabindex="0" aria-label="Conversa do grupo"></ol>
-        <form id="g-form"><textarea id="g-text" rows="1" maxlength="2000" placeholder="Mensagem" aria-label="Mensagem"></textarea><button class="primary icon-button" title="Enviar" aria-label="Enviar"><svg class="icon"><use href="#i-send"/></svg></button></form>
+        <div><ul id="g-staged" hidden></ul>
+        <form id="g-form"><button type="button" id="g-clip" class="icon-button" title="Mandar foto ou arquivo" aria-label="Mandar foto ou arquivo"><svg class="icon"><use href="#i-clip"/></svg></button><textarea id="g-text" rows="1" maxlength="2000" placeholder="Mensagem" aria-label="Mensagem"></textarea><button class="primary icon-button" title="Enviar" aria-label="Enviar"><svg class="icon"><use href="#i-send"/></svg></button></form></div>
+        <input type="file" id="g-file" multiple hidden>
       </div>
       <aside id="g-side">
         <h2>Salas</h2>
@@ -186,6 +195,10 @@
       <div class="group"><h2>Suas salas</h2><div class="box">
         <div class="setting"><span>Quem espera sua aprovação para entrar</span><div id="s-approve" class="segments" role="radiogroup" aria-label="Quem espera sua aprovação para entrar"></div></div>
       </div><p class="hint">Quem você chama pela aba Amigos entra direto. Nas salas de um grupo, só entra quem é do grupo.</p></div>
+      <div class="group"><h2>Armazenamento</h2><div class="box">
+        <label class="setting"><span>Limite para as fotos e os arquivos dos grupos</span><select id="s-storage"></select></label>
+        <div class="setting"><span id="s-used"></span><i id="s-used-track" class="track level" aria-hidden="true"><i id="s-used-bar"></i></i><button id="s-empty">Apagar tudo</button></div>
+      </div><p class="hint">Perto do limite, o VOID pergunta se pode apagar os mais antigos, e só apaga se você deixar. O que foi apagado só volta se alguém do grupo ainda tiver. O que você salva em Downloads não conta.</p></div>
       <div class="group"><h2>Voz</h2><div class="box">
         <label class="setting"><span>Entrar na voz junto com a sala</span><input type="checkbox" class="switch" id="v-auto"></label>
         <label class="setting"><span>Microfone</span><select id="v-in" data-device="mic"></select></label>
@@ -280,6 +293,23 @@
     <form id="edit-room-form" class="setting"><input id="edit-room" maxlength="24" placeholder="Nome da nova sala" aria-label="Nome da nova sala" autocomplete="off"><button>Criar sala</button></form></div></div>
   <div class="box"><label class="setting"><span>Silenciar os avisos deste grupo</span><input type="checkbox" class="switch" id="edit-quiet"></label></div>
   <div class="actions"><button id="edit-out" class="first"></button><button data-close>Pronto</button></div>
+</dialog>
+<dialog id="gifs">
+  <h2>Escolher um GIF</h2>
+  <form id="gifs-form"><input type="search" id="gifs-words" maxlength="60" placeholder="Search KLIPY" aria-label="Buscar GIFs no KLIPY" autocomplete="off"></form>
+  <div id="gifs-list"></div>
+  <p id="gifs-note" class="hint" role="status"></p>
+  <div class="actions"><button id="gifs-file" class="first">Usar um arquivo do PC</button><span class="hint">Powered by KLIPY</span><button data-close>Cancelar</button></div>
+</dialog>
+<dialog id="photo" aria-label="Foto">
+  <img id="photo-big" alt="">
+  <div class="actions"><span id="photo-name" class="first hint"></span><button id="photo-save"></button><button data-close>Fechar</button></div>
+</dialog>
+<dialog id="fit">
+  <h2 id="fit-title"></h2>
+  <div id="fit-stage" tabindex="0" role="group" aria-label="Arraste ou use as setas para mover"><canvas id="fit-behind"></canvas><svg id="fit-shade"><path/><path/></svg></div>
+  <label class="size"><span>Tamanho</span><input type="range" id="fit-size" min="0" max="1" step="0.001"></label>
+  <div class="actions"><button id="fit-all">Mostrar inteiro</button><button id="fit-fill" class="first">Preencher</button><button data-close>Cancelar</button><button id="fit-ok" class="primary">Usar</button></div>
 </dialog>
 <input type="file" id="group-file" accept="image/*" hidden>
 <input type="file" id="group-banner-file" accept="image/*,video/*" hidden>

@@ -12,6 +12,7 @@ import './views/mixer.js';
 import './views/music.js';
 import './views/friends.js';
 import './views/group.js';
+import './views/storage.js';
 import './views/profile.js';
 import './views/transfers.js';
 import './views/sounds.js';

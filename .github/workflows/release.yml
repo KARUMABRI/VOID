@@ -26,7 +26,15 @@ jobs:
         run: test "$TAG" = "v$(node -p "require('./package.json').version")"
       - run: npm ci
       - run: npm run native
+      - name: Chave da busca de GIFs
+        env:
+          KLIPY_KEY: ${{ secrets.KLIPY_KEY }}
+        run: |
+          if [ -n "$KLIPY_KEY" ]; then printf %s "$KLIPY_KEY" > gifs.key
+          else echo '::error::Falta o segredo KLIPY_KEY. Sem ele, a versão sairia sem a busca de GIFs.'; exit 1; fi
       - run: npx electron-builder --win --publish never
+      - name: Buscar GIFs de verdade com a chave
+        run: VOID_EXE="$(cygpath -w "$PWD/dist/win-unpacked/VOID.exe")" node test/klipy.test.js
       - name: Instalar por cima da versão anterior e abrir
         shell: pwsh
         run: |

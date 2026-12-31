@@ -15,7 +15,7 @@ scenario('grupos', async ({ step, open }) => {
   await Promise.all([a, b, c].map((x) => x.until('T.reachable()')));
   await b.ev(`T.ask('${codeA}'), 0`);
   await a.until('T.requests.size'); await a.ev(`T.acceptRequest('${codeB}'), 0`);
-  await Promise.all([a, b].map((x) => x.until('[...T.online.values()][0]?.version === 3')));
+  await Promise.all([a, b].map((x) => x.until('[...T.online.values()][0]?.version >= 3')));
 
   await step('criar um grupo e chamar um amigo', async () => {
     await a.click('#group-new'); await a.type('make-name', 'Turma do <b>VOID</b>'); await sleep(400); await a.shot('group-new');
@@ -62,7 +62,7 @@ scenario('grupos', async ({ step, open }) => {
   });
   await step('banner com GIF chega para todos', async () => {
     await a.click('#g-edit'); await a.type('edit-room', 'Jogos'); await a.press('#edit-room-form', 'Criar sala');
-    await a.ev(`(async () => { const t = new DataTransfer(); t.items.add(await (${gifFile})()); $('group-banner-file').files = t.files; $('group-banner-file').dispatchEvent(new Event('change')); })()`);
+    await a.ev(`(async () => { const t = new DataTransfer(); t.items.add(await (${gifFile})()); $('group-banner-file').files = t.files; $('group-banner-file').dispatchEvent(new Event('change')); })()`); await a.fit();
     await a.until(`${G}.info.banner?.clip`); await sleep(400); await a.shot('group-edit'); await a.press('#group-edit', 'Pronto');
     await Promise.all([a, b, c].map((x) => x.until("document.querySelector('#g-banner video')?.videoWidth > 0 && $('g-rooms').innerText.includes('Jogos')")));
     assert(await c.ev(`T.clipUrl(${G}.info.banner.still)`), 'no still picture');
@@ -101,6 +101,23 @@ scenario('grupos', async ({ step, open }) => {
     assert(await a.ev(`T.inviteTo(${G}, '${codeB}')`) === 'ok' && !await a.ev(`T.isIn(${G}, '${codeB}')`), 'in before accepting');
     assert(await back() === 'ok', 'could not return');
     await Promise.all([a, b, c].map((x) => x.until(`T.peopleOf(${G}).length === 3`)));
+  });
+  await step('banner grande, que encolhe ao rolar para baixo e volta ao rolar para cima', async () => {
+    await c.ev("document.querySelector('#rail-groups button').click()"); await c.until("$('g-head').classList.contains('with-banner')");
+    for (let i = 1; i <= 24; i++) await a.ev(`T.say(${G}, 'mensagem ${i}')`);
+    await c.until(`${lines}.includes('mensagem 24')`); await sleep(700);
+    const look = async () => JSON.parse(await c.ev("(() => { const box = (n) => n.getBoundingClientRect(), chat = $('g-messages'), view = box(chat); return JSON.stringify({ banner: Math.round(box($('g-head')).height), seen: [...chat.querySelectorAll('p')].filter((p) => box(p).top >= view.top - 1 && box(p).bottom <= view.bottom + 1).length, gap: Math.round(chat.scrollHeight - chat.scrollTop - chat.clientHeight), form: box($('g-form')).bottom <= innerHeight, x: view.left + view.width / 2, y: view.top + view.height / 2, most: innerHeight * .4 }); })()"));
+    const whole = await look(), wheel = async (deltaY, times) => { for (let i = 0; i < times; i++) { await c.cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', x: whole.x, y: whole.y, deltaX: 0, deltaY }); await sleep(120); } await sleep(700); return look(); };
+    await c.shot('group-banner-whole');
+    assert(whole.banner >= Math.min(340, whole.most) - 2 && whole.gap < 2 && whole.form, `not whole: ${JSON.stringify(whole)}`);
+    const strip = await wheel(100, 3); await c.shot('group-banner-strip');
+    assert(strip.banner === 64 && strip.gap < 2 && strip.seen > whole.seen && strip.form, `not a strip: ${JSON.stringify(strip)}`);
+    await a.ev(`T.say(${G}, 'nova')`); await c.until(`${lines}.endsWith('nova')`); await sleep(500);
+    const after = await look();
+    assert(after.banner === 64 && after.gap < 2, `moved with a new message: ${JSON.stringify(after)}`);
+    const again = await wheel(-100, 3);
+    assert(again.banner === whole.banner && again.gap > 200, `did not go back up: ${JSON.stringify(again)}`);
+    return `${whole.banner} px, e ${strip.banner} px encolhido; de ${whole.seen} para ${strip.seen} mensagens à vista`;
   });
   await step('sair e apagar', async () => {
     await c.ev("T.state.group = [...T.groups.keys()][0]"); await c.click('#g-edit'); await c.press('#group-edit', 'Sair do grupo'); await c.press('#group-edit', 'Sair mesmo?');

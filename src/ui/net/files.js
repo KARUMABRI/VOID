@@ -7,7 +7,7 @@ import { Link } from './link.js';
 import { handle, whenGone } from './contact.js';
 
 const CHUNK = 64 * 1024;
-const BLOCK = 1024 * 1024;       // read from and written to disk in these
+export const BLOCK = 1024 * 1024;       // read from and written to disk in these
 const IN_FLIGHT = 16 * BLOCK;    // sent but not yet confirmed
 const MAX_OFFERS = 20;           // waiting offers accepted from one friend
 const OPEN_WITHIN = 25000;
@@ -15,8 +15,8 @@ const { desktop } = window;
 
 /* Both sides work the same blocks into one SHA-256 chain. The sender ends with
    its result, and the receiver only keeps a file that gives the same one. */
-const START = new Uint8Array(32);
-async function chain(sum, block) {
+export const SUM_START = new Uint8Array(32);
+export async function chain(sum, block) {
   const both = new Uint8Array(64);
   both.set(sum);
   both.set(new Uint8Array(await crypto.subtle.digest('SHA-256', block)), 32);
@@ -24,6 +24,7 @@ async function chain(sum, block) {
 }
 
 // id -> { id, c, who, dir: 'in' | 'out', name, size, state, bytes, note, saved }
+// Those of a group also have { quiet: true, hash } and don't show in the strip.
 // state: offer -> connecting -> active -> done | failed
 export const transfers = new Map();
 const running = (x) => x.state === 'connecting' || x.state === 'active';
@@ -31,8 +32,8 @@ const running = (x) => x.state === 'connecting' || x.state === 'active';
 const offers = [];
 export const onOffer = (fn) => offers.push(fn);
 
-function create(id, c, dir, name, size) {
-  const x = { id, c, who: c.name, dir, name, size, state: 'offer', bytes: 0, note: '' };
+function create(id, c, dir, name, size, more = {}) {
+  const x = { id, c, who: c.name, dir, name, size, state: 'offer', bytes: 0, note: '', ...more };
   transfers.set(id, x);
   changed();
   return x;
@@ -43,7 +44,7 @@ function create(id, c, dir, name, size) {
 export function sendFiles(c, files) {
   for (const file of files) {
     const x = create(crypto.randomUUID(), c, 'out', file.name, file.size);
-    x.file = file;
+    x.read = (at, n) => file.slice(at, at + n).arrayBuffer();
     if (c.files) c.send({ t: 'file', id: x.id, name: file.name, size: file.size, sum: true });
     else end(x, 'failed', `${c.name} precisa atualizar o app para receber arquivos.`);
   }
@@ -70,12 +71,11 @@ async function startSending(x) {
 
 async function pump(x, dc) {
   setState(x, 'active');
-  const { file } = x;
-  let sum = START;
+  let sum = SUM_START;
   const mustWait = (sent) => x.state === 'active' && (dc.bufferedAmount > 4 * BLOCK || sent - x.bytes > IN_FLIGHT);
   dc.onbufferedamountlow = () => x.wake?.();
   for (let at = 0; at < x.size;) {
-    const block = await file.slice(at, at + BLOCK).arrayBuffer();
+    const block = await x.read(at, BLOCK);
     if (!block.byteLength) throw new Error('file changed');
     sum = await chain(sum, block);
     for (let i = 0; i < block.byteLength; i += CHUNK) {
@@ -90,10 +90,11 @@ async function pump(x, dc) {
 
 /* ---------- receiving ---------- */
 
-export async function accept(x) {
+export const accept = (x) => receive(x, { t: 'file-ok', id: x.id });
+async function receive(x, ask) {
   setState(x, 'connecting');
   try {
-    if (await desktop.fileOpen(x.id, x.name, x.size) === 'full') { cancel(x, 'Não há espaço suficiente no disco.'); return; }
+    if (await desktop.fileOpen(x.id, x.name, x.size, !!x.hash) === 'full') { cancel(x, 'Não há espaço suficiente no disco.'); return; }
   } catch (e) {
     console.warn('open file', e);
     cancel(x, 'Não consegui criar o arquivo em Downloads.');
@@ -101,14 +102,29 @@ export async function accept(x) {
   }
   if (x.state !== 'connecting') { desktop.fileDiscard(x.id); return; } // cancelled meanwhile
   connect(x).pc.ondatachannel = ({ channel }) => receiveInto(x, channel);
-  x.c.send({ t: 'file-ok', id: x.id });
+  x.c.send(ask);
 }
+
+/* ---------- files of a group: whoever needs one asks someone who has it ---------- */
+
+// `result` resolves to 'done' or 'failed'.
+export function fetchStored(c, { hash, name, size }) {
+  const x = create(crypto.randomUUID(), c, 'in', name, size, { quiet: true, hash });
+  x.result = new Promise((r) => { x.settle = r; });
+  receive(x, { t: 'file-want', id: x.id, hash });
+  return x;
+}
+export function sendStored(c, id, hash, size) {
+  if (transfers.has(id)) return;
+  startSending(create(id, c, 'out', '', size, { quiet: true, hash, read: (at, n) => desktop.storeRead(hash, at, n) })).catch((e) => console.warn('lend', e));
+}
+export const lending = (c) => [...transfers.values()].filter((x) => x.quiet && x.c === c && x.dir === 'out').length;
 
 function receiveInto(x, dc) {
   dc.binaryType = 'arraybuffer';
   setState(x, 'active');
-  let got = 0, held = [], heldBytes = 0, disk = Promise.resolve(), sum = START, tellSum;
-  const theirSum = x.checked ? new Promise((r) => { tellSum = r; }) : null; // older versions don't send one
+  let got = 0, held = [], heldBytes = 0, disk = Promise.resolve(), sum = SUM_START, tellSum;
+  const theirSum = x.hash ? Promise.resolve(x.hash) : x.checked ? new Promise((r) => { tellSum = r; }) : null; // older versions don't send one
   const fail = (e) => { console.warn('write file', e); if (running(x)) cancel(x, 'Não consegui gravar o arquivo no disco.'); };
 
   const writeHeld = () => {
@@ -129,7 +145,7 @@ function receiveInto(x, dc) {
   const finish = () => disk.then(async () => {
     if (theirSum && await theirSum !== hex(sum)) { if (running(x)) cancel(x, 'O arquivo chegou diferente do original e foi apagado. Peça de novo.'); return; }
     if (x.state !== 'active') return;
-    x.saved = await desktop.fileFinish(x.id);
+    x.saved = await desktop.fileFinish(x.id, x.hash);
     dc.send('done');
     end(x, 'done', x.checked ? 'Conferido e salvo em Downloads\\VOID' : 'Salvo em Downloads\\VOID', 1000);
   }).catch(fail);
@@ -185,7 +201,8 @@ function end(x, value, note, linger = 0) {
   if (value === 'failed' && x.dir === 'in') desktop.fileDiscard(x.id);
   const { link } = x;
   if (link) setTimeout(() => link.close(), linger);
-  x.file = null;
+  x.read = null;
+  if (x.quiet) { transfers.delete(x.id); x.settle?.(value); }
 }
 
 export function cancel(x, note) {
@@ -208,7 +225,7 @@ whenGone((c) => {
 const about = (type, fn) => handle(type, (c, m) => {
   const x = transfers.get(m.id);
   return x?.c === c ? fn(x, m) : undefined;
-}, ['room', 'friend']);
+});
 
 handle('file', (c, m) => {
   const waiting = [...transfers.values()].filter((x) => x.c === c && x.dir === 'in' && x.state === 'offer').length;

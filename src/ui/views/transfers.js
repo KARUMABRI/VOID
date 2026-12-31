@@ -36,7 +36,7 @@ function row(x) {
   ];
 }
 
-onRender(() => syncList($('transfers'), [...transfers.values()].reverse(), (x) => x.id, () => el('li'), (node, x) => {
+onRender(() => syncList($('transfers'), [...transfers.values()].filter((x) => !x.quiet).reverse(), (x) => x.id, () => el('li'), (node, x) => {
   memo(node, [x.state, x.note, x.saved], () => row(x));
   if (x.state !== 'active') return;
   const speed = x.bytes / Math.max(0.5, (Date.now() - x.started) / 1000);
@@ -69,7 +69,7 @@ function pickPerson(then) {
 }
 $('send-file').onclick = () => pickPerson(chooseFiles);
 
-// Files can also be dropped anywhere on the window.
+// Files can also be dropped anywhere on the window. The chat of a group takes its own (attachments.js).
 addEventListener('dragover', (e) => { e.preventDefault(); e.dataTransfer.dropEffect = reachable().length ? 'copy' : 'none'; });
 addEventListener('drop', (e) => {
   e.preventDefault();

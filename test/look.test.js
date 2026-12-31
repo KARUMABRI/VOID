@@ -16,7 +16,7 @@ scenario('aparência', async ({ step, open }) => {
 
   await step('GIF na foto', async () => {
     await a.click('[data-view=profile]');
-    await a.ev(choose('avatar', gifFile));
+    await a.ev(choose('avatar', gifFile)); await a.fit();
     await a.until(`${saved} && T.profile.clips.avatar`);
     assert(await a.ev("T.profile.avatar.startsWith('data:image/webp')"), 'no still picture for older versions');
     await a.until(`${playing} === 1`);
@@ -26,7 +26,7 @@ scenario('aparência', async ({ step, open }) => {
     return `repete, ${await a.ev(size('avatar'))} KB`;
   });
   await step('vídeo de 8 s no banner vira 6 s, sem som', async () => {
-    await a.ev(choose('banner', videoFile('video/webm;codecs=vp8', 8)));
+    await a.ev(choose('banner', videoFile('video/webm;codecs=vp8', 8))); await a.fit();
     await a.until(`${saved} && T.profile.clips.banner`, 40000);
     assert(await a.ev("(async () => { const i = Object.assign(new Image(), { src: T.profile.banner }); await i.decode(); const c = new OffscreenCanvas(1, 1).getContext('2d'); c.drawImage(i, 0, 0, 1, 1); return c.getImageData(0, 0, 1, 1).data.slice(0, 3).reduce((x, y) => x + y) > 120; })()"), 'the still is the black start');
     await a.until(`${playing} === 2`);
@@ -37,7 +37,7 @@ scenario('aparência', async ({ step, open }) => {
   await step('MP4 também serve', async () => {
     if (!await b.ev("MediaRecorder.isTypeSupported('video/mp4;codecs=avc1.42E01E')")) return 'não deu para criar um MP4 aqui';
     await b.click('[data-view=profile]');
-    await b.ev(choose('avatar', videoFile('video/mp4;codecs=avc1.42E01E', 1.5)));
+    await b.ev(choose('avatar', videoFile('video/mp4;codecs=avc1.42E01E', 1.5))); await b.fit();
     await b.until(`${saved} && T.profile.clips.avatar`);
     return undefined;
   });
@@ -46,7 +46,7 @@ scenario('aparência', async ({ step, open }) => {
     await b.ev(choose('avatar', "async () => new File(['nada'], 'x.mp4', { type: 'video/mp4' })"));
     await b.until("$('p-status').textContent.startsWith('Não consegui abrir') && !$('avatar-pick').disabled");
     assert(await b.ev('T.profile.avatar') === before, 'a bad file changed the photo');
-    await b.ev(choose('avatar', "async () => { const c = new OffscreenCanvas(50, 50); c.getContext('2d').fillRect(0, 0, 50, 50); return new File([await c.convertToBlob()], 'x.png', { type: 'image/png' }); }"));
+    await b.ev(choose('avatar', "async () => { const c = new OffscreenCanvas(50, 50); c.getContext('2d').fillRect(0, 0, 50, 50); return new File([await c.convertToBlob()], 'x.png', { type: 'image/png' }); }")); await b.fit();
     await b.until(`${saved} && !T.profile.clips.avatar && T.profile.avatar`);
   });
 
@@ -90,7 +90,7 @@ scenario('aparência', async ({ step, open }) => {
   });
   await step('em "Nunca" o vídeo do amigo não é baixado', async () => {
     await b.ev(autoplay(2));
-    await a.click('[data-view=profile]'); await a.ev(choose('avatar', videoFile('video/webm;codecs=vp8', 1.2)));
+    await a.click('[data-view=profile]'); await a.ev(choose('avatar', videoFile('video/webm;codecs=vp8', 1.2))); await a.fit();
     await a.until(`${saved} && $('my-card').querySelector('video.avatar')`); const hash = await a.ev('T.profile.clips.avatar');
     await b.until(`[...T.online.values()][0].clips.avatar === '${hash}'`); await sleep(1200);
     assert(!await b.ev(`T.clipUrl('${hash}')`), 'downloaded anyway');

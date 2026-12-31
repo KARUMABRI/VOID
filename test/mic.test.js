@@ -9,13 +9,17 @@ scenario('microfone', async ({ step, open }) => {
   await Promise.all([a, b].map((x) => x.until(linked(1))));
 
   await step('os botões ficam embaixo do nome, também com a aba recolhida', async () => {
-    const under = () => a.ev("(() => { const box = (id) => $(id).getBoundingClientRect(), rail = box('rail'); return ['v-mic', 'v-deaf', 'v-mix', 'v-more'].every((id) => box(id).top >= box('rail-me').bottom && box(id).left >= rail.left && box(id).right <= rail.right && box(id).bottom <= rail.bottom); })()");
+    const under = () => a.ev("(() => { const box = (id) => $(id).getBoundingClientRect(), rail = box('rail'); return ['v-mic', 'v-mic-pick', 'v-deaf', 'v-deaf-pick', 'v-mix'].every((id) => box(id).top >= box('rail-me').bottom && box(id).left >= rail.left && box(id).right <= rail.right && box(id).bottom <= rail.bottom); })()");
     assert(await under(), 'out of place');
+    // What a real click on each spot would reach, and how far the arrow is from the icon.
+    const spots = () => a.ev("(() => { const at = (n) => { const r = n.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('button')?.id; }; return ['v-mic', 'v-mic-pick', 'v-deaf', 'v-deaf-pick', 'v-mix'].every((id) => at($(id).querySelector('.icon')) === id) && ['mic', 'deaf'].every((x) => $(`v-${x}-pick`).getBoundingClientRect().left >= $(`v-${x}`).querySelector('.icon').getBoundingClientRect().right); })()");
+    await sleep(500); // the page has just slid in
+    assert(await spots(), 'the arrow is over the button');
     await a.shot('rail-voice');
     await a.click('#toggle-side'); await sleep(700);
-    assert(await under(), 'out of place in the narrow bar');
-    const off = JSON.parse(await a.ev("(() => { const mid = (n) => { const r = n.getBoundingClientRect(); return r.left + r.width / 2; }, rail = mid($('rail')); return JSON.stringify([...document.querySelectorAll('#brand img, #tabs .icon, #rail-me .avatar, #rail-voice .icon')].map((n) => +(mid(n) - rail).toFixed(2))); })()"));
-    assert(off.length === 9 && off.every((d) => Math.abs(d) <= 0.5), `off centre by ${off}`);
+    assert(await under() && await spots(), 'out of place in the narrow bar');
+    const off = JSON.parse(await a.ev("(() => { const mid = (n) => { const r = n.getBoundingClientRect(); return r.left + r.width / 2; }, rail = mid($('rail')); return JSON.stringify([...document.querySelectorAll('#brand img, #tabs .icon, #rail-me .avatar, #rail-voice button:not(.pick) .icon')].map((n) => +(mid(n) - rail).toFixed(2))); })()"));
+    assert(off.length === 8 && off.every((d) => Math.abs(d) <= 0.5), `off centre by ${off}`);
     assert(!(await a.ev("$('rail').innerText")).includes('você'), 'still says "você"');
     await a.shot('rail-voice-slim');
     await a.click('#toggle-side');
@@ -43,24 +47,30 @@ scenario('microfone', async ({ step, open }) => {
     assert(await b.ev(`${person('Ana')}.sound.volume === 1`), 'not back to 100%');
     return `200% sai ${times.toFixed(2)} vezes mais forte`;
   });
-  await step('trocar de microfone embaixo do nome, sem cair', async () => {
+  await step('escolher microfone e fone nos botões de mutar, sem cair', async () => {
     await b.click('[data-view=friends]'); // from any page
     await sleep(500);
-    await b.click('#v-more');
-    await b.until("$('v-menu').matches(':popover-open') && $('v-menu').querySelector('select').options.length > 2");
+    const open = (menu) => b.until(`$('${menu}').matches(':popover-open') && $('${menu}').querySelectorAll('input').length > 1`);
+    await b.ev("$('v-mic').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))"); await open('mic-menu'); // the right button too
+    await b.ev("$('mic-menu').hidePopover()"); await sleep(200);
+    await b.click('#v-mic-pick'); await open('mic-menu');
+    assert(await b.ev('!T.amSilent()'), 'choosing also muted');
     await sleep(400); await b.shot('voice-menu');
-    const box = JSON.parse(await b.ev("(() => { const r = $('v-menu').getBoundingClientRect(); return JSON.stringify([r.left >= 0, r.top >= 0, r.right <= innerWidth, r.bottom <= $('v-more').getBoundingClientRect().top]); })()"));
+    const box = JSON.parse(await b.ev("(() => { const r = $('mic-menu').getBoundingClientRect(); return JSON.stringify([r.left >= 0, r.top >= 0, r.right <= innerWidth, r.bottom <= $('v-mic').getBoundingClientRect().top]); })()"));
     assert(box.every(Boolean), `menu out of place: ${box}`);
-    const wanted = await b.ev("(() => { const s = $('v-menu').querySelector('select'); s.selectedIndex = s.options.length - 1; s.dispatchEvent(new Event('change')); return s.selectedOptions[0].textContent; })()");
+    const wanted = await b.ev("(() => { const last = [...$('mic-menu').querySelectorAll('label')].at(-1); last.click(); return last.innerText.trim(); })()");
     await b.until(`T.state.voice.mic.name === ${JSON.stringify(wanted)}`);
     await sleep(1000);
     assert(await a.ev(loudness('Beto')) > 0.01, 'not heard after changing');
     assert(await b.ev(`${linked(1)} && $('v-in').value === T.prefs.mic`), 'the call dropped, or the settings disagree');
     await b.ev("T.setPref('mic', 'desligado-do-pc')");
     await b.until("T.state.voice.mic.name.includes('Default') && !T.state.voice.mic.problem"); // unplugged: back to the default
-    const speaker = await b.ev("(() => { const s = $('v-menu').querySelector('[data-device=speaker]'); if (s.options.length < 2) return ''; s.selectedIndex = 1; s.dispatchEvent(new Event('change')); return s.value; })()");
+    await b.click('#v-deaf-pick'); await b.until("$('phones-menu').matches(':popover-open') && !$('mic-menu').matches(':popover-open') && $('phones-menu').querySelector('input')");
+    assert(await b.ev('!T.state.voice.deaf'), 'choosing also stopped the sound');
+    await sleep(400); await b.shot('phones-menu');
+    const speaker = await b.ev("(() => { const second = $('phones-menu').querySelectorAll('input')[1]; if (!second) return ''; second.click(); return second.value; })()");
     if (speaker) await b.until(`${person('Ana')}.sound.element.sinkId === ${JSON.stringify(speaker)}`);
-    await b.ev("T.setPref('mic', ''), T.setPref('speaker', ''), $('v-menu').hidePopover()");
+    await b.ev("T.setPref('mic', ''), T.setPref('speaker', ''), $('phones-menu').hidePopover()");
     return `${wanted}${speaker ? ', e outra saída de som' : ''}`;
   });
   await step('sem microfone entra só para ouvir, e fala quando ele aparece', async () => {
@@ -77,7 +87,7 @@ scenario('microfone', async ({ step, open }) => {
     await b.until(`!${person('Ana')}.voice.muted && ${person('Ana')}.talking`);
   });
   await step('testar o microfone nos Ajustes', async () => {
-    await b.click('#v-more'); await b.click('#v-all');
+    await b.click('#v-mic-pick'); await b.click('#mic-menu .v-all');
     await b.until("T.state.view === 'settings' && $('v-in').getBoundingClientRect().top > 0 && $('v-in').getBoundingClientRect().bottom < innerHeight");
     await sleep(600);
     await b.ev("$('v-test').scrollIntoView({ block: 'center' })");

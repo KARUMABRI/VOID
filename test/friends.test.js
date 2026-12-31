@@ -15,7 +15,7 @@ scenario('amigos', async ({ step, open }) => {
   await step('perfil com foto e banner', async () => {
     await a.click('[data-view=profile]');
     await a.type('p-bio', 'Só <b>RPG</b> hoje'); await a.type('p-color', '#4f8cff');
-    await a.ev(picture('avatar', 900, 600)); await a.ev(picture('banner', 1920, 1080));
+    await a.ev(picture('avatar', 900, 600)); await a.fit(); await a.until('T.profile.avatar'); await a.ev(picture('banner', 1920, 1080)); await a.fit();
     await a.until("T.profile.avatar && T.profile.banner && $('p-status').textContent === 'Salvo'");
     await sleep(500); await a.shot('profile');
   });

@@ -3,15 +3,16 @@
 import { changed } from '../state.js';
 import { handle, broadcast, DEFAULT_COLOR } from './contact.js';
 import { cleanSound } from '../entrances.js';
-import { cleanClips, isMoving, makeClip, ownClips, wantClips } from './clips.js';
+import { cleanClips, drawFitted, isMoving, makeClip, ownClips, wantClips } from './clips.js';
 
 export const IMAGES = { avatar: { w: 256, h: 256 }, banner: { w: 1020, h: 340 } };
-const PROTOCOL = 3; // 3: knows groups
+const PROTOCOL = 4; // 3: knows groups, 4: files in groups
 const PART = 12000; // characters per message; the data channel refuses 16 KB or more
 const MAX_PARTS = 40;
 
 export const cleanName = (n) => String(n ?? '').trim().slice(0, 24) || 'Amigo';
 export const GROUPS_SINCE = 3;
+export const FILES_SINCE = 4;
 export const cleanColor = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : DEFAULT_COLOR);
 
 export const FRAMES = ['none', 'ring', 'glow', 'spin'];
@@ -69,16 +70,16 @@ export function setName(name) {
   publish(textPart());
 }
 
-// From a picture, a GIF or a video: { still, clip }. The clip is null when nothing moves.
-export async function prepare(kind, file, onProgress) {
+// From a picture, a GIF or a video: { still, clip }. The clip is null when
+// nothing moves. `box` is the part to show, from views/fit.js.
+export async function prepare(kind, file, onProgress, box = null) {
   const { w, h } = IMAGES[kind];
-  const moving = await isMoving(file) ? await makeClip(kind, file, onProgress) : null;
+  const moving = await isMoving(file) ? await makeClip(kind, file, onProgress, box) : null;
   const bitmap = await createImageBitmap(moving?.still ?? file);
-  const k = Math.max(w / bitmap.width, h / bitmap.height); // fill, cropping from the centre
   const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(bitmap, (w - bitmap.width * k) / 2, (h - bitmap.height * k) / 2, bitmap.width * k, bitmap.height * k);
+  drawFitted(ctx, bitmap, bitmap.width, bitmap.height, moving ? null : box);
   bitmap.close();
   let still;
   for (const quality of [0.88, 0.7, 0.5, 0.3]) {
@@ -90,10 +91,17 @@ export async function prepare(kind, file, onProgress) {
 
 // null removes it. Everyone gets the still, which is what versions before 2.5
 // show, and the clip goes to whoever asks for it.
-export async function setImage(kind, file, onProgress) {
-  const { still, clip } = file ? await prepare(kind, file, onProgress) : { still: null, clip: null };
+export async function setImage(kind, file, onProgress, box) {
+  const { still, clip } = file ? await prepare(kind, file, onProgress, box) : { still: null, clip: null };
   profile[kind] = still;
   profile.clips[kind] = clip;
+  return publish(textPart(), ...imageParts(kind));
+}
+
+// A GIF from the web: only its address. Versions before this one show the colour.
+export function setWeb(kind, url) {
+  profile[kind] = null;
+  profile.clips[kind] = url;
   return publish(textPart(), ...imageParts(kind));
 }
 

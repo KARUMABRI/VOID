@@ -15,12 +15,50 @@ const PART = 12000;    // characters per message, as in profile.js
 const KEEP = 60;       // clips from other people
 const HASH = /^[0-9a-f]{64}$/;
 
-export const cleanClips = (m) => Object.fromEntries(Object.keys(SIZES).map((kind) => [kind, HASH.test(m?.[kind]) ? m[kind] : null]));
+// A GIF picked inside VOID stays on KLIPY's site, as their rules ask: a profile
+// carries its address, and each PC plays it straight from there.
+const WEB = /^https:\/\/static\d?\.klipy\.com\/[\w\-./%]{1,200}\.(webm|mp4)(\?[\w\-.=&%]{0,100})?(#xywh=percent:-?\d{1,4}(\.\d)?(,-?\d{1,4}(\.\d)?){3})?$/;
+export const isWeb = (ref) => typeof ref === 'string' && WEB.test(ref);
+// How it was fitted into the frame goes after the address, where the site never sees it.
+export const fitted = (url, { x, y, w, h }) => `${url}#xywh=percent:${[x, y, w, h].map((v) => (v * 100).toFixed(1)).join()}`;
+export function partOf(ref) { // [address, part of the picture to show or null]
+  const [url, part] = ref.split('#xywh=percent:');
+  const [x, y, w, h] = part?.split(',').map(Number) ?? [];
+  return [url, w >= 1 && h >= 1 ? { x, y, w, h } : null];
+}
+const broken = new Set(); // didn't load: the still or the colour shows instead
+export function webFailed(url) {
+  if (!isWeb(url) || broken.has(url)) return;
+  broken.add(url);
+  changed();
+  setTimeout(tryAgain, 5 * 60000);
+}
+const tryAgain = () => { if (broken.size) { broken.clear(); changed(); } };
+addEventListener('online', tryAgain);
+
+export const cleanClips = (m) => Object.fromEntries(Object.keys(SIZES).map((kind) => [kind, HASH.test(m?.[kind]) || isWeb(m?.[kind]) ? m[kind] : null]));
 const owners = [];
 export const ownClips = (fn) => owners.push(fn); // the ones my profile and my groups use: kept, and given to whoever asks
 const mine = () => owners.flatMap((fn) => fn());
 
 /* ---------- making one ---------- */
+
+// Draws a picture so that `box`, a part of it in fractions, fills the canvas;
+// without one, as much as fits from the centre. A box that goes beyond the
+// picture shows a blurred copy of it around the edges.
+export function drawFitted(ctx, picture, pw, ph, box) {
+  const { width: w, height: h } = ctx.canvas;
+  const k = Math.max(w / pw, h / ph);
+  const { x, y, w: bw, h: bh } = box ?? { x: 0.5 - w / k / pw / 2, y: 0.5 - h / k / ph / 2, w: w / k / pw, h: h / k / ph };
+  if (Math.min(x, y, 1 - x - bw, 1 - y - bh) < -0.002) {
+    const big = k * 1.2; // so the blur has no edges of its own
+    ctx.save();
+    ctx.filter = `blur(${Math.round(h / 14)}px) brightness(.62)`;
+    ctx.drawImage(picture, (w - pw * big) / 2, (h - ph * big) / 2, pw * big, ph * big);
+    ctx.restore();
+  }
+  ctx.drawImage(picture, -x * w / bw, -y * h / bh, w / bw, h / bh);
+}
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -51,14 +89,21 @@ async function playImage(file, show) {
   } finally { decoder.close(); }
 }
 
+// Starts it and waits for a picture: "loaded" comes before there is one to draw.
+export async function startVideo(video) {
+  const drawn = new Promise((r) => { video.requestVideoFrameCallback(r); });
+  await video.play();
+  await Promise.race([drawn, wait(700)]);
+}
+
 async function playVideo(file, show) {
   const video = Object.assign(document.createElement('video'), { muted: true, playsInline: true, src: URL.createObjectURL(file) });
   try {
     await new Promise((resolve, reject) => { video.onloadeddata = resolve; video.onerror = () => reject(new Error('unreadable video')); });
     if (!video.videoWidth) throw new Error('no picture in this video');
     const length = Math.min(SECONDS, video.duration || SECONDS);
+    await startVideo(video);
     show(video, video.videoWidth, video.videoHeight, 0);
-    await video.play();
     const limit = performance.now() + length * 3000; // a video that stalls must not hang us
     while (!video.ended && video.currentTime < SECONDS && performance.now() < limit) {
       await wait(1000 / FPS);
@@ -79,7 +124,7 @@ function detail(canvas) {
 
 // Resolves to { clip, still }: the clip's bytes and a canvas with a good picture
 // from it, the first one unless a later one shows much more.
-async function record(kind, file, rate, onProgress) {
+async function record(kind, file, rate, onProgress, box) {
   const { w, h } = SIZES[kind];
   const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
   const ctx = canvas.getContext('2d');
@@ -95,10 +140,9 @@ async function record(kind, file, rate, onProgress) {
   recorder.start();
   try {
     await (file.type.startsWith('video/') ? playVideo : playImage)(file, (picture, pw, ph, done) => {
-      const k = Math.max(w / pw, h / ph); // fill, cropping from the centre
       ctx.fillStyle = '#15180f';
       ctx.fillRect(0, 0, w, h);
-      ctx.drawImage(picture, (w - pw * k) / 2, (h - ph * k) / 2, pw * k, ph * k);
+      drawFitted(ctx, picture, pw, ph, box);
       if (done >= nextLook) {
         nextLook = done + 0.08;
         const found = detail(canvas);
@@ -113,9 +157,9 @@ async function record(kind, file, rate, onProgress) {
   return { clip: await new Blob(chunks).arrayBuffer(), still };
 }
 
-export async function makeClip(kind, file, onProgress = () => {}) {
+export async function makeClip(kind, file, onProgress = () => {}, box = null) {
   for (const share of [1, 0.45]) {
-    const made = await record(kind, file, SIZES[kind].rate * share, onProgress);
+    const made = await record(kind, file, SIZES[kind].rate * share, onProgress, box);
     if (made.clip.byteLength > LARGEST) continue;
     return { still: made.still, hash: await save(made.clip) };
   }
@@ -178,6 +222,7 @@ export async function find(hash) {
 
 export function clipUrl(hash) {
   if (!hash) return null;
+  if (isWeb(hash)) return broken.has(hash) ? null : hash;
   if (!urls.has(hash)) { urls.set(hash, null); find(hash); }
   return urls.get(hash);
 }
@@ -195,7 +240,7 @@ export async function wantClips(c) {
   if (prefs.autoplay === 'never') return; // nothing to play, nothing to download
   for (const [hash, a] of asking) if (a.from === c && !Object.values(c.clips).includes(hash) && !mine().includes(hash)) asking.delete(hash);
   for (const hash of Object.values(c.clips)) {
-    if (!hash || asking.has(hash) || await find(hash) || asking.has(hash)) continue;
+    if (!hash || isWeb(hash) || asking.has(hash) || await find(hash) || asking.has(hash)) continue;
     askFor(c, hash);
   }
 }

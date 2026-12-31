@@ -12,7 +12,7 @@ import { identity } from './identity.js';
 import { profile, cleanName, textPart, imageParts, whenProfileArrives, GROUPS_SINCE } from './profile.js';
 import { join, leave } from './room.js';
 import {
-  PEOPLE, KEEP, TEXT, cleanTitle, isCode, signInfo, signMe, signMessage, checkInfo, checkPerson, checkMessage,
+  PEOPLE, KEEP, TEXT, cleanTitle, isCode, signInfo, signMe, signMessage, checkInfo, checkPerson, checkMessage, lacksFile,
   lockOf, proofOf, roomCode, loadGroups, saveGroup, forgetGroup, dontSave,
 } from './group-data.js';
 
@@ -123,7 +123,7 @@ function introduce(c) {
 const hello = async (g) => ({
   t: 'g-hi', g: g.id, rev: g.info.rev, me: bare(g.people[me]), proof: await proofOf(g, me), room: roomOf(g, me),
   who: Object.fromEntries(Object.values(g.people).slice(-100).map((p) => [p.code, p.at])),
-  have: g.messages.map((m) => m.id), from: g.messages.length < KEEP ? 0 : g.messages[0].at,
+  have: g.messages.filter((m) => !lacksFile(m)).map((m) => m.id), from: g.messages.length < KEEP ? 0 : g.messages[0].at,
 });
 
 whenJoined((c) => {
@@ -162,13 +162,20 @@ async function takePeople(g, list) {
 
 async function takeMessages(g, list) {
   const have = new Set(g.messages.map((m) => m.id)), fresh = [];
+  let completed = false;
   const oldest = g.messages.length < KEEP ? 0 : g.messages[0].at;
   for (const raw of Array.isArray(list) ? list.slice(0, KEEP) : []) {
+    const known = raw?.file && g.messages.find((m) => m.id === raw.id && lacksFile(m));
+    if (known) { // it had come without the file, through someone on 2.5.5
+      const m = await checkMessage(g.id, raw, g.people[raw.by]?.pub);
+      if (m?.file && m.sig === known.sig) { g.messages = g.messages.map((x) => (x === known ? m : x)); completed = true; }
+      continue;
+    }
     if (!raw || have.has(raw.id) || raw.at < oldest) continue;
     const m = await checkMessage(g.id, raw, g.people[raw.by]?.pub);
     if (m) { have.add(m.id); fresh.push(m); }
   }
-  if (!fresh.length) return fresh;
+  if (!fresh.length) { if (completed) { saveGroup(g); changed(); } return fresh; }
   g.messages = [...g.messages, ...fresh].sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1)).slice(-KEEP);
   saveGroup(g);
   changed();
@@ -340,10 +347,10 @@ export const removePerson = (g, code) => inTurn(async () => {
   setTimeout(tidy, 1000); // let the message out first
 });
 
-export const say = (g, text) => inTurn(async () => {
+export const say = (g, text, file = null) => inTurn(async () => {
   const words = String(text).trim().slice(0, TEXT);
-  if (!words) return;
-  const m = await signMessage(g.id, words, g.messages.at(-1)?.at ?? 0);
+  if (!words && !file) return;
+  const m = await signMessage(g.id, words, g.messages.at(-1)?.at ?? 0, file);
   g.messages = [...g.messages, m].slice(-KEEP);
   saveGroup(g);
   spread(g, { t: 'g-msgs', list: [m] });

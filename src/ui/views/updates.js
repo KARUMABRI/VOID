@@ -2,10 +2,9 @@
 import { $ } from '../util.js';
 import { state, changed, onRender } from '../state.js';
 import { members } from '../net/contact.js';
-import { toast } from './toasts.js';
+import { toast, VOID } from './toasts.js';
 import { chime } from './sounds.js';
 
-const VOID = { name: 'VOID', avatar: 'logo.svg' };
 const streaming = () => !!state.share || [...members.values()].some((c) => c.wanted || (state.voice && c.voice));
 let version = '', update = { step: 'idle' }, told = false, busy = false;
 
@@ -16,6 +15,7 @@ function drawButton() {
   button.disabled = step === 'looking' || step === 'downloading';
   button.title = {
     idle: 'Procurar atualização', looking: 'Procurando atualização…',
+    found: `Saiu a versão ${update.version}. Ela baixa quando a call acabar; clique para baixar agora`,
     downloading: `Baixando a versão ${update.version}`, ready: `A versão ${update.version} está pronta`,
   }[step];
   button.ariaLabel = button.title;
@@ -30,7 +30,6 @@ onRender(() => {
   toast(VOID, `A versão ${update.version} está pronta e entra quando você fechar o app.`, {
     key: 'update', seconds: 86400, actions: [['Depois'], ['Reiniciar agora', window.desktop.installUpdate, 'primary']],
   });
-  chime('notice');
 });
 
 $('update').onclick = async () => {
@@ -43,5 +42,12 @@ $('update').onclick = async () => {
   if (answer) toast(VOID, answer, { key: 'update' });
 };
 
-window.desktop.onUpdate((status) => { update = status; changed(); });
+window.desktop.onUpdate((status) => {
+  update = status;
+  if (['found', 'downloading', 'ready'].includes(status.step) && localStorage.heardUpdate !== status.version) {
+    localStorage.heardUpdate = status.version; // once for each version
+    chime('update');
+  }
+  changed();
+});
 window.desktop.version().then((v) => { version = v; $('version').textContent = `VOID ${v}. As atualizações chegam sozinhas.`; });

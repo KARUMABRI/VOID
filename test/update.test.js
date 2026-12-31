@@ -33,9 +33,11 @@ scenario('atualização', async ({ step, open }) => {
   await step('já na mais nova', async () => { await a.click('#update'); await says('mais nova'); });
   await step('sem internet', async () => { broken = true; await a.click('#update'); await says('Não consegui falar'); broken = false; await a.until(idle); });
   version = '99.0.0';
+  // Counts the chime of a new version, by its first note, without playing it.
+  await a.ev("localStorage.sounds = '1', window.heard = 0, AudioContext.prototype.resume = async () => {}, AudioContext.prototype.createOscillator = () => ({ frequency: { set value(hz) { if (hz === T.SOUNDS.update[0][0]) heard++; } }, connect: () => ({ connect() {} }), start() {}, stop() {} }), 0");
   await step('arquivo adulterado recusado', async () => {
     body = Buffer.from(good); body[1e6] ^= 255;
-    await a.click('#update'); await a.until("$('update').className === 'downloading'"); await a.until(idle);
+    await a.click('#update'); await a.until("$('update').className === 'downloading'"); await a.until("$('update').className === 'found'"); // still signalling: it is out, and can be tried again
     assert(!await a.ev("$('toasts').innerText.includes('está pronta')"), 'accepted a changed file');
     body = good;
   });
@@ -47,12 +49,19 @@ scenario('atualização', async ({ step, open }) => {
     assert(await a.ev("$('update-label').textContent") === 'Reiniciar para atualizar', 'button did not change');
     return seen;
   });
+  await step('um som próprio, uma vez por versão', async () => {
+    assert(await a.ev("heard === 1 && localStorage.heardUpdate === '99.0.0'"), `heard ${await a.ev('heard')} times`);
+  });
   await step('cópia de teste nunca instala', async () => { await a.click('#update'); await sleep(1000); assert(await a.ev('1') === 1, 'it closed'); });
   const b = await open('B', 9442);
-  await step('não procura sozinho durante a transmissão', async () => {
+  await b.ev('window.desktop.busy(true)'); // as in a call, before the first look
+  await step('durante a transmissão só sinaliza, e baixa quando ela acaba', async () => {
+    asked.length = 0;
     await createRoom(b, 'Beto');
     await b.click('#share'); await b.until("document.querySelector('#sources button')"); await b.click('#sources button'); await b.click('#start');
-    await b.until('T.state.share'); asked.length = 0;
-    await sleep(9000); assert(!asked.length, `asked for ${asked}`);
+    await b.until('T.state.share'); await b.until("$('update').className === 'found' && $('update').title.includes('99.0.0')");
+    await sleep(1500); await b.shot('update-found');
+    assert(asked.length && !asked.some((url) => url.includes('novo.exe')), `asked for ${asked}`);
+    await b.click('#share'); await b.until("$('update').className === 'ready'");
   });
 });

@@ -3,12 +3,14 @@
 App para Windows que mostra a tela e o som do PC para os amigos, com conexão direta de um computador para o outro. Também tem chat de voz e grupos.
 
 - Compartilhar a tela inteira ou uma janela, com som e sem o áudio do Discord
-- Chat de voz que começa junto com a sala, com escolha do microfone, redução de ruído e de eco, volume de 0% a 200% por pessoa e atalho para silenciar
+- Chat de voz que começa junto com a sala, com escolha do microfone e do fone nos próprios botões de silenciar, redução de ruído e de eco, volume de 0% a 200% por pessoa e atalho para silenciar
 - Grupos com chat, várias salas, foto e banner (parado, GIF ou vídeo curto), sem servidor: ficam guardados no PC de cada participante
+- Fotos e arquivos de até 500 MB no chat do grupo, de um PC para o outro, com limite de armazenamento opcional: perto dele, o app pergunta se pode apagar os mais antigos
 - Som de entrada à escolha de cada um, na call e nos grupos
 - Spotify na call: quem está na voz ouve o som do Spotify aberto no seu PC, com volume próprio
 - Lista de amigos, com quem está online e o que está jogando
 - Perfil com foto e banner (parados, GIF ou vídeo curto), cores, moldura e recado
+- Ajuste do tamanho e da posição de cada foto e banner, e busca de GIFs dentro do app pela [KLIPY](https://klipy.com)
 - Sala visível para os amigos, sem precisar de código (opcional)
 - Você aprova quem entra na sala, e pode criar convites com prazo e limite de pessoas
 - Cada PC prova quem é por uma chave própria, e dois amigos podem comparar um número para ter certeza
@@ -45,7 +47,11 @@ npm version 2.3.1 -m "VOID %s"
 git push --follow-tags
 ```
 
-O GitHub monta o instalador, testa a instalação por cima da versão anterior e publica. Quem tem o VOID recebe a versão nova em até meia hora com o app aberto, e ela entra quando o app fecha. O botão no topo do app procura na hora.
+O GitHub monta o instalador, faz uma busca real de GIFs, testa a instalação por cima da versão anterior e publica. Quem tem o VOID recebe a versão nova em até dez minutos com o app aberto, com um som e um sinal verde no botão de atualizar e no ícone da barra de tarefas, e ela entra quando o app fecha. O botão no topo do app procura na hora.
+
+### Busca de GIFs
+
+Usa a KLIPY, que pede uma chave gratuita: crie uma conta em [partner.klipy.com](https://partner.klipy.com), abra **API Keys** e crie uma plataforma. Salve a chave sozinha em um arquivo `gifs.key` nesta pasta (o Git o ignora) e, para as versões publicadas, no segredo `KLIPY_KEY` do repositório. Sem o segredo, a publicação para. A chave vai dentro do instalador. Sem ela, o app rodado daqui abre direto a escolha de arquivos do PC. Quem vê um GIF escolhido na busca o carrega direto da KLIPY.
 
 ## Onde está cada coisa
 

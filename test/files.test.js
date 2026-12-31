@@ -7,10 +7,12 @@ const { scenario, createRoom, joinRoom, sleep, assert } = require('./harness');
 const FOLDER = path.join(os.homedir(), 'Downloads', 'VOID');
 const existed = fs.existsSync(FOLDER);
 const before = new Set(existed ? fs.readdirSync(FOLDER) : []);
-const received = () => (fs.existsSync(FOLDER) ? fs.readdirSync(FOLDER).filter((f) => !before.has(f)) : []);
+// Real files may arrive here while this runs: only what this test sends is counted, and deleted.
+const MINE = /^(Vídeo da Ação|alterado|vazio|ma_l_|nao|meio|conserto|queda)\b.*\.(mp4|bin|txt|exe)$/u;
+const received = () => (fs.existsSync(FOLDER) ? fs.readdirSync(FOLDER).filter((f) => !before.has(f) && (MINE.test(f) || f.endsWith('.part'))) : []);
 const parts = () => received().filter((f) => f.endsWith('.part')).length;
 process.on('exit', () => {
-  for (const f of received()) try { fs.unlinkSync(path.join(FOLDER, f)); } catch { /* in use */ }
+  for (const f of received().filter((n) => MINE.test(n))) try { fs.unlinkSync(path.join(FOLDER, f)); } catch { /* in use */ }
   if (!existed && fs.existsSync(FOLDER) && !fs.readdirSync(FOLDER).length) fs.rmdirSync(FOLDER);
 });
 

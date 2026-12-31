@@ -5,22 +5,24 @@ import { syncList } from '../motion.js';
 import { online } from '../net/contact.js';
 import { friends } from '../net/friends.js';
 import { profile, prepare } from '../net/profile.js';
-import { keepPicture } from '../net/clips.js';
+import { drawFitted, fitted, keepPicture } from '../net/clips.js';
 import { PHOTO, ROOMS, cleanTitle } from '../net/group-data.js';
 import { groups, createGroup, editGroup, leaveGroup, deleteGroup, setQuiet, inviteCode, readInvite, inviteTo, isIn, isOwner, joinGroup } from '../net/groups.js';
+import { pickMoving } from './gifs.js';
+import { fit } from './fit.js';
 import { avatar, looks, summary } from './person.js';
 import { openGroup, groupFace } from './group.js';
 import { copyButton, go } from './shell.js';
 import { toast, close } from './toasts.js';
 
 // Small enough to travel in one message, together with the rest of the group.
-async function smallPicture(file) {
+async function smallPicture(file, box) {
   const bitmap = await createImageBitmap(file);
   for (const size of [160, 128, 96, 64]) {
     const canvas = Object.assign(document.createElement('canvas'), { width: size, height: size });
-    const ctx = canvas.getContext('2d'), k = Math.max(size / bitmap.width, size / bitmap.height);
+    const ctx = canvas.getContext('2d');
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(bitmap, (size - bitmap.width * k) / 2, (size - bitmap.height * k) / 2, bitmap.width * k, bitmap.height * k);
+    drawFitted(ctx, bitmap, bitmap.width, bitmap.height, box);
     for (const quality of [0.86, 0.7, 0.5]) {
       const data = canvas.toDataURL('image/webp', quality);
       if (data.length <= PHOTO) return data;
@@ -32,7 +34,8 @@ let takePicture = null;
 function pickPicture(then) { takePicture = then; $('group-file').value = ''; $('group-file').click(); }
 $('group-file').onchange = async () => {
   const [file] = $('group-file').files;
-  if (file) takePicture(await smallPicture(file).catch(() => null));
+  const box = file && await fit('avatar', file, 'soft').catch(() => null);
+  if (box) takePicture(await smallPicture(file, box).catch(() => null));
 };
 
 /* ---------- a new one, or an invitation ---------- */
@@ -151,7 +154,7 @@ function drawEdit() {
   if (document.activeElement !== $('edit-name')) $('edit-name').value = g.info.name;
   if (document.activeElement !== $('edit-color')) $('edit-color').value = g.info.color;
   $('edit-clear').hidden = !mine || !g.info.photo;
-  $('banner-off').hidden = !g.info.banner;
+  $('banner-off').hidden = !g.info.banner && !g.info.web;
   $('edit-quiet').checked = g.quiet;
   $('edit-out').textContent = sure ? (mine ? 'Apagar para todos mesmo?' : 'Sair mesmo?') : (mine ? 'Apagar o grupo' : 'Sair do grupo');
   $('edit-out').classList.toggle('danger', sure);
@@ -164,17 +167,23 @@ function drawEdit() {
 }
 $('edit-photo').onclick = () => { if (isOwner(current())) pickPicture((picture) => { if (picture) editGroup(current(), { photo: picture }); }); };
 $('edit-clear').onclick = () => editGroup(current(), { photo: null });
-$('banner-choose').onclick = () => $('group-banner-file').click();
-$('banner-off').onclick = () => editGroup(current(), { banner: null });
+$('banner-choose').onclick = () => pickMoving('banner', { onGif: useGif, onFile: () => $('group-banner-file').click() });
+async function useGif(url) {
+  const g = current(), box = await fit('banner', url).catch((e) => { console.warn('banner', e); $('edit-banner-note').textContent = 'Não consegui abrir esse GIF'; });
+  if (box) await editGroup(g, { banner: null, web: fitted(url, box) });
+}
+$('banner-off').onclick = () => editGroup(current(), { banner: null, web: null });
 $('group-banner-file').onchange = async () => {
   const [file] = $('group-banner-file').files, g = current(), note = $('edit-banner-note');
   $('group-banner-file').value = '';
   if (!file) return;
-  $('banner-choose').disabled = true;
-  note.textContent = 'Preparando…';
   try {
-    const { still, clip } = await prepare('banner', file, (done) => { note.textContent = `Preparando… ${Math.round(done * 100)}%`; });
-    await editGroup(g, { banner: { still: await keepPicture(still), clip } });
+    const box = await fit('banner', file);
+    if (!box) return;
+    $('banner-choose').disabled = true;
+    note.textContent = 'Preparando…';
+    const { still, clip } = await prepare('banner', file, (done) => { note.textContent = `Preparando… ${Math.round(done * 100)}%`; }, box);
+    await editGroup(g, { banner: { still: await keepPicture(still), clip }, web: null });
     note.textContent = 'Banner, foto ou GIF';
   } catch (e) {
     console.warn('banner', e);

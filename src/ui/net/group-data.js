@@ -1,16 +1,19 @@
 /* What a group is made of, how each piece is signed, and where it is kept. The
    owner signs the group itself; each person signs their own entry and what they
    write. So a copy can come from anyone, and nobody can change what isn't theirs. */
-import { bytesToCode, hex, sha256 } from '../util.js';
+import { bytesToCode, hex, sha256, sizeText } from '../util.js';
 import { identity, codeOf, verify } from './identity.js';
 import { cleanSound } from '../entrances.js';
 import { cleanColor, cleanName } from './profile.js';
+import { isWeb } from './clips.js';
 
 export const PEOPLE = 30; // everybody online has a direct line to everybody else
 export const ROOMS = 12;
 export const KEEP = 300;  // messages
 export const TEXT = 2000; // characters in one
-export const PHOTO = 9000;
+export const PHOTO = 9000; // of the group
+export const LARGEST = 500e6; // a file in the chat, in bytes
+const PICTURE_LARGEST = 25e6;
 
 const CODE = /^[a-z2-9]{4}(-[a-z2-9]{4}){3}$/;
 const ID = /^[\w-]{6,40}$/;
@@ -25,21 +28,31 @@ export const cleanTitle = (t, longest = 32) => String(t ?? '').replace(/\s+/g, '
 /* ---------- what is signed ---------- */
 
 const infoText = (i) => JSON.stringify(['group', i.id, i.rev, i.owner, i.name, i.color, i.photo, i.banner && [i.banner.still, i.banner.clip], i.rooms.map((r) => [r.id, r.name]), i.removed.map((r) => [r.code, r.at, r.back]), i.lock, i.gone]);
+// Signed apart: 2.5.5 doesn't know about it, and would refuse the whole group.
+const webText = (i) => JSON.stringify(['group-web', i.id, i.rev, i.web]);
 const personText = (id, p) => JSON.stringify(['person', id, p.code, p.name, p.color, p.sound, p.at, p.since, p.out]);
+const fileText = (id, m, f) => JSON.stringify(['group-file', id, m.id, f.hash, f.name, f.size, f.w, f.h]); // apart, as above
 const messageText = (id, m) => JSON.stringify(['message', id, m.id, m.by, m.at, m.text]);
 
 export async function signInfo(info) {
   const { sig, ...rest } = { ...info, owner: identity.code, pub: identity.pub };
-  return { ...rest, sig: await identity.sign(infoText(rest)) };
+  return { ...rest, sig: await identity.sign(infoText(rest)), webSig: rest.web ? await identity.sign(webText(rest)) : null };
 }
 export async function signMe(id, { name, color, sounds }, was, { out = false, after = 0 } = {}) {
   const now = Date.now();
   const p = { code: identity.code, pub: identity.pub, name: cleanName(name), color, sound: sounds.group, at: Math.max(now, (was?.at ?? 0) + 1, after + 1), since: was && !was.out ? was.since : now, out };
   return { ...p, sig: await identity.sign(personText(id, p)) };
 }
-export async function signMessage(id, text, after) {
+// 2.5.5 only knows text, so a file also says there what it is.
+const CLIP = '📎 ';
+export const lacksFile = (m) => !m.file && m.text.startsWith(CLIP); // or came through someone who dropped it
+export const isPhoto = (f) => !!f.w && f.size <= PICTURE_LARGEST;
+export const cleanFileName = (n) => String(n ?? '').replace(/[\u0000-\u001f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').slice(-120).trim() || 'arquivo';
+
+export async function signMessage(id, words, after, file = null) {
+  const f = file && { ...file, name: cleanFileName(file.name) }, text = f ? `${CLIP}${f.name}, ${sizeText(f.size)}` : words;
   const m = { id: hex(crypto.getRandomValues(new Uint8Array(6))), by: identity.code, at: Math.max(Date.now(), after + 1), text };
-  return { ...m, sig: await identity.sign(messageText(id, m)) };
+  return { ...m, sig: await identity.sign(messageText(id, m)), ...(f && { file: { ...f, sig: await identity.sign(fileText(id, m, f)) } }) };
 }
 
 /* ---------- checking what arrives: each returns a clean copy, or null ---------- */
@@ -54,7 +67,10 @@ export async function checkInfo(i) {
     removed: i.removed.slice(-200).map((r) => ({ code: String(r?.code), at: Number(r?.at), back: r?.back === true })), // back: invited again
     lock: i.lock, gone: i.gone === true, sig: String(i.sig),
   };
-  return clean.name && await codeOf(clean.pub) === clean.owner && await verify(clean.pub, infoText(clean), clean.sig) ? clean : null;
+  if (!clean.name || await codeOf(clean.pub) !== clean.owner || !await verify(clean.pub, infoText(clean), clean.sig)) return null;
+  const web = { id: clean.id, rev: clean.rev, web: isWeb(i.web) ? i.web : null }; // the banner, when it is a GIF from the web
+  const good = web.web && await verify(clean.pub, webText(web), String(i.webSig));
+  return { ...clean, web: good ? web.web : null, webSig: good ? String(i.webSig) : null };
 }
 export async function checkPerson(id, p) {
   if (!p || !CODE.test(p.code) || !whole(p.at) || !whole(p.since) || p.at > Date.now() + DAY) return null;
@@ -64,7 +80,15 @@ export async function checkPerson(id, p) {
 export async function checkMessage(id, m, pub) {
   if (!pub || !ID.test(m.id) || !whole(m.at) || m.at > Date.now() + DAY || typeof m.text !== 'string' || !m.text.trim() || m.text.length > TEXT) return null;
   const clean = { id: m.id, by: m.by, at: m.at, text: m.text, sig: String(m.sig) };
-  return await verify(pub, messageText(id, clean), clean.sig) ? clean : null;
+  if (!await verify(pub, messageText(id, clean), clean.sig)) return null;
+  const file = m.file && await checkFile(id, clean, m.file, pub);
+  return file ? { ...clean, file } : clean;
+}
+const side = (n) => (Number.isSafeInteger(n) && n > 0 && n <= 30000 ? n : null);
+async function checkFile(id, m, f, pub) {
+  if (!HASH.test(f.hash) || !Number.isSafeInteger(f.size) || f.size < 0 || f.size > LARGEST || f.name !== cleanFileName(f.name)) return null;
+  const clean = { hash: f.hash, name: f.name, size: f.size, w: side(f.w), h: side(f.h), sig: String(f.sig) };
+  return !clean.w === !clean.h && await verify(pub, fileText(id, m, clean), clean.sig) ? clean : null;
 }
 
 /* ---------- the key: whoever has it can come in ---------- */

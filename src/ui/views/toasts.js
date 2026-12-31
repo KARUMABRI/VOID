@@ -4,6 +4,7 @@ import { syncList } from '../motion.js';
 import { summary } from './person.js';
 import { chime } from './sounds.js';
 
+export const VOID = { name: 'VOID', avatar: 'logo.svg' }; // when the app itself speaks
 const toasts = new Map();
 let next = 0;
 

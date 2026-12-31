@@ -1,8 +1,11 @@
 const { app, BrowserWindow, clipboard, globalShortcut, ipcMain, powerSaveBlocker, shell } = require('electron');
 const { spawn } = require('child_process');
+const fs = require('fs');
 const path = require('path');
 
 require('./data-folder')(app);
+
+const { store, declare } = require('./store');
 
 const UI = path.join(__dirname, '..', 'ui');
 const COLORS = { background: '#14170f', overlay: '#00000000', symbols: '#adadad' }; // the page picks its own colours
@@ -11,6 +14,7 @@ const MUTE_KEYS = ['CommandOrControl+Shift+M', 'Alt+M', 'F8', 'F9', 'Insert'];
 
 // Direct connections need the real LAN addresses (also makes Radmin/Tailscale work).
 app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns');
+declare();
 app.setAppUserModelId('app.telinha.desktop'); // names our notifications
 
 const tool = (exe) => (app.isPackaged ? path.join(process.resourcesPath, exe) : path.join(__dirname, '..', '..', 'bin', exe));
@@ -46,9 +50,20 @@ function steadyClock(on) {
   spawn(tool('steady.exe'), [String(process.pid), on ? 'on' : 'off'], { windowsHide: true, stdio: 'ignore' }).on('error', () => {});
 }
 
+// Opens the search for GIFs. It comes with the installer and is not in the repository.
+function gifsKey() {
+  if (app.commandLine.hasSwitch('user-data-dir') && process.env.VOID_GIFS_KEY !== undefined) return process.env.VOID_GIFS_KEY; // tests
+  try {
+    const key = fs.readFileSync(app.isPackaged ? path.join(process.resourcesPath, 'gifs.key') : path.join(__dirname, '../../gifs.key'), 'utf8').trim();
+    return /^[\w-]{8,200}$/.test(key) ? key : '';
+  } catch { return ''; }
+}
+
 function handleWindowRequests(window) {
   let blocker = null, busy = false;
+  const free = [];
   ipcMain.handle('copy', (_e, text) => clipboard.writeText(String(text)));
+  ipcMain.handle('gifs-key', gifsKey);
   ipcMain.handle('open-link', (_e, url) => { if (/^https?:\/\/[^\s]+$/i.test(url) && URL.canParse(url)) shell.openExternal(url); });
   ipcMain.handle('attention', () => { if (!window.isFocused()) window.flashFrame(true); });
   ipcMain.handle('show-window', () => show(window));
@@ -61,8 +76,12 @@ function handleWindowRequests(window) {
     globalShortcut.unregisterAll();
     return MUTE_KEYS.includes(key) && globalShortcut.register(key, () => window.webContents.send('mute-key'));
   });
-  ipcMain.handle('busy', (_e, on) => { busy = !!on; });
-  return { isBusy: () => busy };
+  ipcMain.handle('busy', (_e, on) => {
+    const was = busy;
+    busy = !!on;
+    if (was && !busy) free.forEach((fn) => fn());
+  });
+  return { isBusy: () => busy, whenFree: (fn) => free.push(fn) };
 }
 
 // One copy per user: opening it again brings the first one forward.
@@ -72,15 +91,16 @@ else app.whenReady().then(() => {
   const toWindow = (channel, ...data) => { if (!window.isDestroyed()) window.webContents.send(channel, ...data); };
   const context = { window, toWindow, tool };
 
-  const { isBusy } = handleWindowRequests(window);
+  const { isBusy, whenFree } = handleWindowRequests(window);
   require('./capture')(context);
+  store();
   require('./files')(context);
   const audio = require('./audio')(context);
   const music = require('./music')({ ...context, audio });
   require('./games')(context);
   require('./usage')(context);
   require('./router')(app);
-  require('./updates')({ ...context, isBusy });
+  require('./updates')({ ...context, isBusy, whenFree });
 
   app.on('second-instance', () => show(window));
   app.on('window-all-closed', () => { music.stop(); audio.stop(); app.quit(); });

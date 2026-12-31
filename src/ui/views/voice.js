@@ -68,26 +68,41 @@ $('v-key').append(...Object.entries(MUTE_KEYS).map(([value, label]) => el('optio
 $('v-key').onchange = () => setPref('muteKey', $('v-key').value);
 for (const [id, name] of [['v-auto', 'autoVoice'], ['v-echo', 'echo'], ['v-gain', 'gain']]) $(id).onchange = () => setPref(name, $(id).checked);
 
-// The same choice of microphone and speakers appears under my name and here.
-const pickers = [...document.querySelectorAll('[data-device]')];
+// The same choice of microphone and of where to hear appears on the buttons under
+// my name, as a list, and in the settings, as a select.
+const pickers = [...document.querySelectorAll('[data-device]')], lists = [...document.querySelectorAll('[data-list]')];
 for (const picker of pickers) picker.onchange = () => setPref(picker.dataset.device, picker.value);
 
+let devices = { mic: [], speaker: [] }; // [{ id, name, detail }]
 async function listDevices() {
   const all = await navigator.mediaDevices.enumerateDevices();
-  for (const picker of pickers) {
-    const kind = picker.dataset.device === 'mic' ? 'audioinput' : 'audiooutput', chosen = prefs[picker.dataset.device];
+  const found = (kind, chosen) => {
     const real = all.filter((d) => d.kind === kind && !['default', 'communications', ''].includes(d.deviceId));
-    const gone = chosen && !real.some((d) => d.deviceId === chosen);
-    picker.replaceChildren(el('option', { value: '', textContent: 'O mesmo do Windows' }),
-      ...real.map((d) => el('option', { value: d.deviceId, textContent: d.label || 'Sem nome' })),
-      ...(gone ? [el('option', { value: chosen, textContent: 'Desligado do PC' })] : []));
-    picker.value = chosen;
+    const usual = all.find((d) => d.kind === kind && d.deviceId === 'default')?.label.replace(/^.*? - /, ''); // Windows' own choice
+    return [{ id: '', name: 'O mesmo do Windows', detail: usual }, ...real.map((d) => ({ id: d.deviceId, name: d.label || 'Sem nome' })),
+      ...(chosen && !real.some((d) => d.deviceId === chosen) ? [{ id: chosen, name: 'Desligado do PC' }] : [])];
+  };
+  devices = { mic: found('audioinput', prefs.mic), speaker: found('audiooutput', prefs.speaker) };
+  for (const picker of pickers) picker.replaceChildren(...devices[picker.dataset.device].map(({ id, name }) => el('option', { value: id, textContent: name })));
+  for (const list of lists) {
+    const kind = list.dataset.list;
+    list.replaceChildren(...devices[kind].map(({ id, name, detail }) => el('label', {},
+      el('input', { type: 'radio', name: `device-${kind}`, value: id, onchange: () => setPref(kind, id) }),
+      el('span', {}, name, ...(detail ? [el('small', { textContent: detail })] : [])), icon('check'))));
   }
+  showChosen();
 }
+function showChosen() {
+  for (const picker of pickers) if (picker.value !== prefs[picker.dataset.device]) picker.value = prefs[picker.dataset.device];
+  for (const list of lists) for (const input of list.querySelectorAll('input')) input.checked = input.value === prefs[list.dataset.list];
+}
+onRender(showChosen);
 navigator.mediaDevices.addEventListener('devicechange', listDevices);
-$('v-menu').addEventListener('toggle', (e) => { if (e.newState === 'open') listDevices(); });
-$('v-all').onclick = () => { $('v-menu').hidePopover(); go('settings', () => $('v-in').closest('.group').scrollIntoView()); };
-onRender(() => { for (const picker of pickers) if (picker.options.length && picker.value !== prefs[picker.dataset.device]) picker.value = prefs[picker.dataset.device]; });
+for (const [button, arrow, menu] of [['v-mic', 'v-mic-pick', 'mic-menu'], ['v-deaf', 'v-deaf-pick', 'phones-menu']]) {
+  $(menu).addEventListener('toggle', (e) => { if (e.newState === 'open') listDevices(); });
+  $(button).oncontextmenu = (e) => { e.preventDefault(); $(menu).togglePopover({ source: $(arrow) }); }; // the right button opens it too
+}
+for (const button of document.querySelectorAll('.v-all')) button.onclick = () => { button.closest('.menu').hidePopover(); go('settings', () => $('v-in').closest('.group').scrollIntoView()); };
 
 // Records a few seconds and plays them back, exactly as friends would hear them.
 const RECORD = 4000;

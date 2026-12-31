@@ -7,7 +7,7 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const OUT = process.env.VOID_SHOTS || path.join(os.tmpdir(), 'void-test');
-const MODULES = ['state.js', 'prefs.js', 'entrances.js', 'net/clips.js', 'net/broker.js', 'net/contact.js', 'net/paths.js', 'net/report.js', 'net/health.js', 'net/pass.js', 'net/room.js', 'net/door.js', 'net/open-room.js', 'net/stream.js', 'net/files.js', 'net/speaker.js', 'net/voice.js', 'net/music.js', 'net/friends.js', 'net/group-data.js', 'net/groups.js', 'net/profile.js', 'net/identity.js', 'views/sounds.js'];
+const MODULES = ['net/attachments.js', 'state.js', 'prefs.js', 'entrances.js', 'net/clips.js', 'net/broker.js', 'net/contact.js', 'net/paths.js', 'net/report.js', 'net/health.js', 'net/pass.js', 'net/room.js', 'net/door.js', 'net/open-room.js', 'net/stream.js', 'net/files.js', 'net/speaker.js', 'net/voice.js', 'net/music.js', 'net/friends.js', 'net/group-data.js', 'net/groups.js', 'net/profile.js', 'net/identity.js', 'views/sounds.js'];
 const PRETEND_MIC = '--use-fake-device-for-media-stream'; // never the real one
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const opened = [];
@@ -24,11 +24,12 @@ async function open(name, port, { data = fs.mkdtempSync(path.join(os.tmpdir(), '
   }
   const socket = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((r) => { socket.onopen = r; });
-  const waiting = new Map(), problems = [];
+  const waiting = new Map(), listeners = new Map(), problems = [];
   let id = 0;
   socket.onmessage = ({ data: text }) => {
     const m = JSON.parse(text);
     if (waiting.has(m.id)) { waiting.get(m.id)(m); waiting.delete(m.id); }
+    listeners.get(m.method)?.(m.params);
     if (m.method === 'Runtime.exceptionThrown') problems.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
     if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') problems.push(m.params.args.map((a) => a.value ?? a.description).join(' '));
   };
@@ -56,13 +57,14 @@ async function open(name, port, { data = fs.mkdtempSync(path.join(os.tmpdir(), '
     if (!voice) await ev("T.setPref('autoVoice', false)"); // only where the test is about it: the pretend microphone beeps
   }
   return {
-    name, ev, until, cdp, data, problems, pid: child.pid,
+    name, ev, until, cdp, on: (method, fn) => listeners.set(method, fn), data, problems, pid: child.pid,
     kill: () => child.kill(),
     close: () => cdp('Page.close'),
     show: (how) => execFileSync('powershell.exe', ['-NoProfile', '-c', `Add-Type -Name W -Namespace N -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);'; [N.W]::ShowWindow((Get-Process -Id ${child.pid}).MainWindowHandle, ${{ minimized: 6, normal: 9 }[how]})`]),
     click: (selector) => ev(`document.querySelector(${JSON.stringify(selector)}).click()`),
     press: (box, label) => ev(`[...document.querySelectorAll(${JSON.stringify(`${box} button`)})].find((b) => b.textContent === ${JSON.stringify(label)}).click()`),
     type: (field, value) => ev(`(() => { const f = $(${JSON.stringify(field)}); f.value = ${JSON.stringify(value)}; f.dispatchEvent(new Event('input')); f.dispatchEvent(new Event('change')); })()`),
+    fit: async () => { await until("$('fit').open && $('fit-stage').querySelector('img, video')?.style.width"); await ev("$('fit-ok').click()"); }, // the size and place it suggests
     async shot(file) {
       fs.mkdirSync(OUT, { recursive: true });
       const { result } = await cdp('Page.captureScreenshot');

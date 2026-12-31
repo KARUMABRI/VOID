@@ -7,8 +7,10 @@ import { identity } from '../net/identity.js';
 import { SEATS } from '../net/room.js';
 import { groups, isIn, isOwner, peopleOf, personIn, roomOf, say, roomTicket, onGroupNews } from '../net/groups.js';
 import { clipUrl } from '../net/clips.js';
+import { filesVersion, whereIs } from '../net/attachments.js';
 import { avatar, banner, looks, summary } from './person.js';
 import { clipOf } from './moving.js';
+import { attachment, sendStaged } from './attachments.js';
 import { openPerson } from './dialog.js';
 import { openMake, openInvite, openEdit, joinWith } from './group-dialogs.js';
 import { enter } from './home.js';
@@ -18,9 +20,10 @@ import { go } from './shell.js';
 const me = identity.code;
 const TOGETHER = 5 * 60000; // messages this close share one name and photo
 
-export const groupFace = (g) => ({ name: g.info.name, color: g.info.color, avatar: g.info.photo, banner: clipUrl(g.info.banner?.still), clips: { banner: g.info.banner?.clip }, style: { shape: 'soft' } });
+export const groupFace = (g) => ({ name: g.info.name, color: g.info.color, avatar: g.info.photo, banner: clipUrl(g.info.banner?.still), clips: { banner: g.info.web ?? g.info.banner?.clip }, style: { shape: 'soft' } });
 export function openGroup(id) {
   if (!groups.has(id)) return;
+  if (state.group !== id || state.view !== 'group') foldBanner(0);
   if (state.group !== id) { drafts.set(state.group, $('g-text').value); $('g-text').value = drafts.get(id) ?? ''; }
   state.group = id;
   close(`chat-${id}`);
@@ -52,10 +55,26 @@ $('group-new').onclick = () => openMake();
 
 const chat = $('g-messages');
 const rows = new Map(); // key -> node
-let drawn = null, atEnd = true;
+let drawn = null, atEnd = true, top = 0;
 const toEnd = () => { if (atEnd) chat.scrollTop = chat.scrollHeight; };
-chat.onscroll = () => { atEnd = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40; };
+const nearEnd = (gap) => chat.scrollHeight - chat.scrollTop - chat.clientHeight < gap;
+chat.onscroll = () => { atEnd = nearEnd(chat.scrollTop < top ? 1 : 40); top = chat.scrollTop; }; // going up is never pulled back
+chat.onscrollend = () => { atEnd = nearEnd(40); };
 new ResizeObserver(toEnd).observe(chat);
+
+// The wheel folds the banner down to a strip, leaving the room to the messages,
+// and opens it again on the way up.
+const head = $('g-head');
+let fold = 0;
+function foldBanner(to) {
+  fold = Math.max(0, Math.min(1, to));
+  head.style.setProperty('--fold', fold);
+}
+$('view-group').addEventListener('wheel', (e) => {
+  if (e.ctrlKey || !e.deltaY || !head.classList.contains('with-banner')) return;
+  if (e.deltaY < 0 && chat.contains(e.target) && chat.scrollTop > 0) atEnd = false;
+  foldBanner(fold + e.deltaY / 240);
+}, { passive: true });
 
 const clock = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const day = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -82,11 +101,11 @@ function rowsOf(g) {
     const first = last?.by !== m.by || at - last.at > TOGETHER, mine = m.by === me;
     const p = first ? personIn(g, m.by) : null;
     list.push({
-      key, className: `${mine ? 'mine' : 'theirs'}${first ? ' first' : ''}`, deps: first ? [first, ...looks(p)] : [first],
+      key, className: `${mine ? 'mine' : 'theirs'}${first ? ' first' : ''}`, deps: [first, m.file && whereIs(m.file), ...(first ? looks(p) : [])],
       build: () => [
         ...(first && !mine ? [el('button', { className: 'face', title: p.name, onclick: () => openPerson(m.by, g.id) }, avatar(p))] : []),
         ...(first ? [el('small', {}, ...(mine ? [] : [el('b', { textContent: p.name })]), clock.format(at))] : []),
-        el('p', { title: clock.format(at) }, ...withLinks(m.text)),
+        m.file ? attachment(m.file) : el('p', { title: clock.format(at) }, ...withLinks(m.text)),
       ],
     });
     last = m;
@@ -95,7 +114,7 @@ function rowsOf(g) {
 }
 
 function drawChat(g) {
-  const seen = [g.id, g.messages, g.info, new Date().getDate(), ...Object.values(g.people).flatMap((p) => [p.at, ...looks(personIn(g, p.code)).slice(0, 4)])];
+  const seen = [g.id, filesVersion(), g.messages, g.info, new Date().getDate(), ...Object.values(g.people).flatMap((p) => [p.at, ...looks(personIn(g, p.code)).slice(0, 4)])];
   if (chat.seen?.length === seen.length && chat.seen.every((x, i) => x === seen[i])) return;
   chat.seen = seen;
   const all = drawn !== g.id;
@@ -116,10 +135,10 @@ function drawChat(g) {
 $('g-form').onsubmit = (e) => {
   e.preventDefault();
   const g = groups.get(state.group), text = $('g-text').value;
-  if (!g || !text.trim()) return;
-  $('g-text').value = '';
+  if (!g) return;
   atEnd = true;
-  say(g, text);
+  if (text.trim()) { $('g-text').value = ''; say(g, text); }
+  sendStaged(g);
 };
 $('g-text').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('g-form').requestSubmit(); } };
 
