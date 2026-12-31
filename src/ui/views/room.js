@@ -7,14 +7,17 @@ import { members } from '../net/contact.js';
 import { leave } from '../net/room.js';
 import { profile } from '../net/profile.js';
 import { watch, unwatch, stopShare } from '../net/stream.js';
+import { icon } from '../util.js';
 import { avatar, banner, looks, summary } from './person.js';
 import { openPerson } from './dialog.js';
 import { openPicker } from './picker.js';
 import { voiceBadge } from './voice.js';
 import { amSilent } from '../net/voice.js';
 import { musicGuest, guestChip } from './music.js';
-import { placeVideo, videoGuest } from './youtube.js';
+import { placeVideo, videoGuest, enlarge } from './youtube.js';
 import { video } from '../net/youtube.js';
+import { react } from '../net/react.js';
+import { pickEmoji } from './reply.js';
 import { groups } from '../net/groups.js';
 import { groupFace, openGroup } from './group.js';
 import { copyButton, go } from './shell.js';
@@ -37,9 +40,11 @@ function makeTile(c) {
   volume.oninput = () => { video.volume = volume.value; volumes.set(c.name, video.volume); };
   const full = () => (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen());
   const big = button('Ampliar', () => { state.focus = state.focus === c ? null : c; changed(); }, 'enlarge');
-  const bar = el('div', { className: 'bar' }, who, volume, big, button('Tela cheia', full, 'full'), button('Parar de assistir', () => unwatch(c), 'stop'));
+  const smile = el('button', { className: 'icon-button', title: 'Reagir', ariaLabel: `Reagir à tela de ${c.name}`, onclick: () => pickEmoji(smile, (e) => react(e, c.key), true) }, icon('smile'));
+  const bar = el('div', { className: 'bar' }, who, volume, smile, big, button('Tela cheia', full, 'full'), button('Parar de assistir', () => unwatch(c), 'stop'));
   const root = el('div', { className: 'tile' }, video, haze, invite, repairing, bar);
   root.style.viewTransitionName = `tile-${c.key}`;
+  root.onclick = (e) => { if (state.focus && state.focus !== c && !e.target.closest('button, input')) { state.focus = c; changed(); } }; // a small one trades places
   video.ondblclick = full;
   video.onloadeddata = () => play(video, 'appear');
   return Object.assign(root, { video, haze, invite, repairing, who, big, bar });
@@ -92,6 +97,10 @@ function placePreview(alone) {
 
 /* ---------- the stage ---------- */
 
+const TV = { key: 'video' }; // stands for YouTube's screen in state.focus
+// The screen of a seat, or YouTube's.
+export const screenOf = (on) => (on === 'video' ? $('stage').querySelector('.youtube') : on !== null && on === state.room?.seat ? preview?.root : tiles.get(members.get(on)));
+enlarge.onclick = () => { state.focus = state.focus === TV ? null : TV; changed(); };
 const live = () => [...members.values()].filter((c) => c.live !== null);
 
 function layOut() {
@@ -103,7 +112,10 @@ function layOut() {
   const stage = $('stage');
   stage.classList.toggle('focus', !!state.focus);
   stage.style.setProperty('--columns', Math.ceil(Math.sqrt(Math.max(1, list.length + tv))));
-  stage.style.setProperty('--rows', Math.max(4, list.length - 1 + tv * 2));
+  stage.style.setProperty('--rows', Math.max(4, list.length - 1 + (tv ? (state.focus === TV ? 1 : 2) : 0)));
+  $('stage').querySelector('.youtube')?.classList.toggle('big', state.focus === TV);
+  enlarge.hidden = list.length + tv < 2;
+  enlarge.textContent = state.focus === TV ? 'Ver todas' : 'Ampliar';
   for (const [c, tile] of tiles) { tile.classList.toggle('big', state.focus === c); updateTile(tile, c, list.length + tv); }
   stage.querySelector('.empty')?.remove();
   if (state.room && !list.length && !state.share && !tv) {
@@ -118,7 +130,7 @@ function layOut() {
 let shape = null;
 function renderStage() {
   const list = live();
-  if (!list.includes(state.focus) || list.length + !!video() < 2) state.focus = null;
+  if (!(state.focus === TV ? video() : list.includes(state.focus)) || list.length + !!video() < 2) state.focus = null;
   const now = [prefs.approve, state.room?.code, state.room?.open, state.room?.blocked, state.focus?.key, !!state.share, !!video(), members.size > 0, ...list.map((c) => `${c.key}/${c.session}`)].join();
   if (now === shape) { for (const [c, tile] of tiles) updateTile(tile, c, list.length + !!video()); return; }
   shape = now;

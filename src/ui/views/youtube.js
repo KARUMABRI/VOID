@@ -17,7 +17,8 @@ export function videoGuest() {
 // The screen stays in the same place in the page for as long as it is on.
 const box = el('div', { className: 'player' });
 const empty = el('div', { className: 'invite' }, videoFace(), el('div', { textContent: 'Cole o link de um vídeo ou de uma música do YouTube' }), el('button', { className: 'primary', textContent: 'Adicionar', popoverTargetElement: $('yt-menu') }));
-const screen = el('div', { className: 'tile youtube' }, box, empty);
+export const enlarge = el('button', { id: 'tv-big' }); // room.js answers it
+const screen = el('div', { className: 'tile youtube' }, box, empty, enlarge);
 screen.style.viewTransitionName = 'youtube';
 export function placeVideo(stage) {
   const now = video();

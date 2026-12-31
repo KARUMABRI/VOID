@@ -112,8 +112,8 @@ scenario('aparência', async ({ step, open }) => {
     assert(await accent() !== green, 'the colour did not change');
     await a.ev("document.querySelectorAll('#s-background input')[2].click()"); await sleep(400); await a.shot('look-violet');
     await a.ev("document.querySelectorAll('#s-theme input')[7].click()"); assert(await a.ev("!$('s-own').hidden"), 'no sliders');
-    await a.type('s-hue', '20'); await a.ev("document.querySelectorAll('#s-size input')[3].click()"); await a.click('#s-blur'); await a.click('#s-motion'); await sleep(400);
-    assert(await a.ev("innerWidth < 1000 && getComputedStyle($('toolbar'), '::before').display === 'none' && document.body.classList.contains('calm')"), 'size, blur or motion ignored');
+    await a.type('s-hue', '20'); await a.ev("document.querySelectorAll('#s-size input')[3].click()"); await a.type('s-blur', '0'); await a.click('#s-motion'); await sleep(400);
+    assert(await a.ev("innerWidth < 1000 && document.body.classList.contains('clear') && $('s-blur-now').textContent === 'Desligado' && document.body.classList.contains('calm')"), 'size, blur or motion ignored');
     await a.shot('look-own');
   });
   await step('tudo continua depois de fechar', async () => {
@@ -122,7 +122,7 @@ scenario('aparência', async ({ step, open }) => {
     assert(await a.ev("T.prefs.hue === 20 && T.prefs.size === 125 && !T.prefs.blur && T.profile.style.frame === 'spin'"), 'settings were lost');
     await a.click('[data-view=profile]'); await a.until("document.querySelectorAll('#my-card video').length === 2");
     await a.click('[data-view=settings]'); await a.click('#s-reset');
-    assert(await a.ev("T.prefs.theme === 'moss' && T.prefs.size === 100 && T.prefs.blur"), 'did not go back');
+    assert(await a.ev("T.prefs.theme === 'moss' && T.prefs.size === 100 && T.prefs.blur === 1"), 'did not go back');
     await a.click('[data-view=room]'); await sleep(900); await a.shot('look-home');
   });
 });

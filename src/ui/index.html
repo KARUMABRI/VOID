@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: void-file: https://static.klipy.com https://static1.klipy.com https://static2.klipy.com; media-src 'self' blob: mediastream: https://static.klipy.com https://static1.klipy.com https://static2.klipy.com; frame-src https://www.youtube-nocookie.com; connect-src 'self' https://open.spotify.com/oembed https://www.youtube.com/oembed https://lrclib.net https://0.peerjs.com wss://0.peerjs.com https://api.klipy.com; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: void-file: https://i.ytimg.com https://static.klipy.com https://static1.klipy.com https://static2.klipy.com; media-src 'self' blob: mediastream: https://static.klipy.com https://static1.klipy.com https://static2.klipy.com; frame-src https://www.youtube-nocookie.com; connect-src 'self' https://open.spotify.com/oembed https://www.youtube.com/oembed https://lrclib.net https://0.peerjs.com wss://0.peerjs.com https://api.klipy.com; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>VOID</title>
 <link rel="icon" href="logo.svg">
 <link rel="stylesheet" href="style.css">
@@ -24,6 +24,11 @@
   <symbol id="i-volume-off" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500l5 4.500V5l-5 4.500zM16.500 9.500l5 5m0-5-5 5"/></symbol>
   <symbol id="i-mixer" viewBox="0 0 24 24"><path d="M6 3.500v7m0 5v5M12 3.500v2m0 5v10M18 3.500v9m0 5v3"/><circle cx="6" cy="13" r="2.500"/><circle cx="12" cy="8" r="2.500"/><circle cx="18" cy="15" r="2.500"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-reply" viewBox="0 0 24 24"><path d="M9.500 6 4 11.500l5.500 5.500M4.500 11.500H14a6 6 0 0 1 6 6v1"/></symbol>
+  <symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M8.500 14.200a4.300 4.300 0 0 0 7 0M9 9.600v.6M15 9.600v.6"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M12 4.500c4.700 0 8.500 3.100 8.500 7s-3.800 7-8.500 7c-1 0-2-.1-2.900-.4L4.800 20l1.200-3.500c-1.600-1.300-2.500-3-2.500-5 0-3.900 3.800-7 8.500-7z"/></symbol>
+  <symbol id="i-board" viewBox="0 0 24 24"><rect x="4" y="4" width="6.500" height="6.500" rx="2"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="2"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="2"/><path d="M13.500 16.800h1.400l2.100-2v5l-2.100-2h-1.400zM19.500 15.400a2.500 2.500 0 0 1 0 2.800"/></symbol>
+  <symbol id="i-replay" viewBox="0 0 24 24"><path d="M5.200 8.300A8 8 0 1 1 4 12.500M4.500 4v4.500H9"/><path d="M12 8.500V13l3 1.800"/></symbol>
   <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5m0 0-6 6m6-6 6 6"/></symbol>
   <symbol id="i-spotify" viewBox="0 0 24 24"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></symbol>
   <symbol id="i-youtube" viewBox="0 0 24 24"><path fill="#f00" d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814z"/><path fill="#fff" d="M9.545 15.568V8.432L15.818 12z"/></symbol>
@@ -53,10 +58,12 @@
     <h2>Grupos</h2>
     <div id="rail-groups"></div>
     <button id="group-new" class="chip" title="Criar um grupo ou entrar em um"><span class="avatar soft"><svg class="icon"><use href="#i-plus"/></svg></span><span class="who"><b>Novo grupo</b></span></button>
+    <h2 id="rail-chats-title" hidden>Conversas</h2>
+    <div id="rail-chats"></div>
     <h2 id="rail-title">Online</h2>
     <div id="rail-friends"></div>
   </div>
-  <button data-view="profile" id="rail-me" class="chip" title="Seu perfil"></button>
+  <div id="rail-mine"><button data-view="profile" id="rail-me" class="chip" title="Seu perfil"></button><button id="rail-status" class="icon-button" popovertarget="status-menu"><i class="dot free"></i></button></div>
   <div id="rail-voice" role="group" aria-label="Voz">
     <span class="split"><button id="v-mic"></button><button id="v-mic-pick" class="pick" popovertarget="mic-menu" title="Escolher o microfone" aria-label="Escolher o microfone"><svg class="icon"><use href="#i-up"/></svg></button></span>
     <span class="split"><button id="v-deaf"></button><button id="v-deaf-pick" class="pick" popovertarget="phones-menu" title="Escolher onde ouvir" aria-label="Escolher onde ouvir"><svg class="icon"><use href="#i-up"/></svg></button></span>
@@ -96,6 +103,18 @@
   <div id="yt-queue"></div>
   <p id="yt-who" class="hint"></p>
 </div>
+<div id="status-menu" class="menu" popover>
+  <h2>Seu status</h2>
+  <div id="status-list" class="devices" role="radiogroup" aria-label="Seu status"></div>
+  <p class="hint">Amigos com o VOID 2.5.9 ou mais antigo continuam vendo você online.</p>
+</div>
+<div id="board-menu" class="menu" popover>
+  <h2>Mesa de sons</h2>
+  <div id="board-list"></div>
+  <label>Volume para você <input type="range" id="board-volume" min="0" max="1" step="0.05"></label>
+  <p class="hint">Todos na voz ouvem na hora, se tiverem esta versão do VOID.</p>
+</div>
+<div id="emoji-menu" class="menu emojis" popover></div>
 <div id="mic-menu" class="menu" popover>
   <h2>Microfone</h2>
   <div class="devices" data-list="mic" role="radiogroup" aria-label="Microfone"></div>
@@ -142,6 +161,9 @@
           <div id="lyrics" hidden></div>
           <span id="status" role="status"></span>
           <button id="v-join" title="Conversar por voz com quem está na sala">Entrar na voz</button>
+          <button id="react" class="icon-button" title="Reagir na tela" aria-label="Reagir na tela" hidden><svg class="icon"><use href="#i-smile"/></svg></button>
+          <button id="replay" class="icon-button" hidden><svg class="icon"><use href="#i-replay"/></svg></button>
+          <button id="board" class="icon-button" popovertarget="board-menu" title="Mesa de sons" aria-label="Mesa de sons" hidden><svg class="icon"><use href="#i-board"/></svg></button>
           <button id="music" class="icon-button source" hidden><svg class="icon"><use href="#i-spotify"/></svg></button>
           <button id="youtube" class="icon-button source" hidden><svg class="icon"><use href="#i-youtube"/></svg></button>
           <button id="send-file" title="Você também pode arrastar arquivos para cá">Enviar arquivo</button>
@@ -171,12 +193,14 @@
       <header id="g-head" class="bar-top">
         <div id="g-banner"></div>
         <div id="g-face" class="chip"></div>
+        <button id="g-call" hidden>Chamar para a sala</button>
+        <button id="g-wipe" hidden>Apagar conversa</button>
         <button id="g-invite">Convidar</button>
         <button id="g-edit" class="icon-button" title="Ajustes do grupo" aria-label="Ajustes do grupo"><svg class="icon"><use href="#i-settings"/></svg></button>
       </header>
       <div id="g-chat">
         <ol id="g-messages" tabindex="0" aria-label="Conversa do grupo"></ol>
-        <div><ul id="g-staged" hidden></ul>
+        <div id="g-write"><ul id="g-names" class="menu-list" role="listbox" aria-label="Pessoas" hidden></ul><p id="g-waiting" class="hint" role="status"></p><div id="g-answer" hidden></div><ul id="g-staged" hidden></ul>
         <form id="g-form"><button type="button" id="g-clip" class="icon-button" title="Mandar foto ou arquivo" aria-label="Mandar foto ou arquivo"><svg class="icon"><use href="#i-clip"/></svg></button><textarea id="g-text" rows="1" maxlength="2000" placeholder="Mensagem" aria-label="Mensagem"></textarea><button class="primary icon-button" title="Enviar" aria-label="Enviar"><svg class="icon"><use href="#i-send"/></svg></button></form></div>
         <input type="file" id="g-file" multiple hidden>
       </div>
@@ -201,11 +225,15 @@
         <div class="setting"><span>Reprodução automática</span><div id="s-autoplay" class="segments" role="radiogroup" aria-label="Reprodução automática"></div></div>
         <label class="setting" id="s-away-row"><span>Pausar quando eu estiver em outro programa</span><input type="checkbox" class="switch" id="s-away"></label>
       </div><p id="s-autoplay-hint" class="hint"></p></div>
+      <div class="group" id="s-clip-row"><h2>Clipes</h2><div class="box">
+        <label class="setting"><span>Salvar os últimos 30 segundos<small>Da sua tela ao compartilhar, ou da tela do amigo que você assiste</small></span><select id="s-clip"></select></label>
+      </div><p class="hint">O vídeo vai para Downloads\VOID, com o som do PC. As vozes da call não entram.</p></div>
       <div class="group"><h2>Aparência</h2><div class="box">
         <div class="setting"><span>Fundo</span><div id="s-background" class="segments" role="radiogroup" aria-label="Fundo"></div></div>
         <div class="setting"><span>Animação de fundo</span><div id="s-falling" class="segments" role="radiogroup" aria-label="Animação de fundo"></div></div>
         <div class="setting"><span>Tamanho</span><div id="s-size" class="segments" role="radiogroup" aria-label="Tamanho"></div></div>
-        <label class="setting"><span>Desfoques</span><input type="checkbox" class="switch" id="s-blur"></label>
+        <label class="setting"><span>Intensidade do desfoque</span><input type="range" id="s-blur" min="0" max="2" step="0.05"><output id="s-blur-now"></output></label>
+        <label class="setting"><span>Iluminação cinematográfica<small>As cores da tela se espalham em volta dela</small></span><input type="checkbox" class="switch" id="s-ambient"></label>
         <label class="setting"><span>Animações do app</span><input type="checkbox" class="switch" id="s-motion"></label>
       </div></div>
       <div class="group"><h2>Suas salas</h2><div class="box">
@@ -264,6 +292,9 @@
           <div class="box"><textarea id="p-bio" maxlength="160" rows="3" placeholder="Um recado para os amigos" aria-label="Recado"></textarea></div>
           <div class="box">
             <label class="setting"><span>Mostrar aos amigos o que estou jogando</span><input type="checkbox" class="switch" id="p-game"></label>
+            <label class="setting"><span>Quem vê minhas horas jogadas na semana</span><select id="p-hours"><option value="none">Só eu</option><option value="some">Amigos que eu escolher</option><option value="all">Todos os amigos</option></select></label>
+            <div id="p-hours-who" hidden></div>
+            <div class="setting"><span>Horas guardadas neste PC</span><button id="p-hours-clear">Apagar</button></div>
           </div>
           <p id="p-status" role="status"></p>
         </div>

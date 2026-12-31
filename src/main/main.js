@@ -12,6 +12,7 @@ const UI = path.join(__dirname, '..', 'ui');
 const COLORS = { background: '#14170f', overlay: '#00000000', symbols: '#adadad' }; // the page picks its own colours
 
 const MUTE_KEYS = ['CommandOrControl+Shift+M', 'Alt+M', 'F8', 'F9', 'Insert'];
+const CLIP_KEYS = ['Alt+C', 'CommandOrControl+Shift+C', 'F7', 'F10'];
 
 // Direct connections need the real LAN addresses (also makes Radmin/Tailscale work).
 app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns');
@@ -89,10 +90,18 @@ function handleWindowRequests(window) {
     if (on && blocker === null) blocker = powerSaveBlocker.start('prevent-display-sleep');
     if (!on && blocker !== null) { powerSaveBlocker.stop(blocker); blocker = null; }
   });
+  const held = {}; // which key each one has
+  function hold(what, allowed, key) {
+    if (held[what]) globalShortcut.unregister(held[what]);
+    held[what] = null;
+    if (!allowed.includes(key) || globalShortcut.isRegistered(key) || !globalShortcut.register(key, () => window.webContents.send(what))) return false;
+    held[what] = key;
+    return true;
+  }
   ipcMain.handle('mute-key', (_e, key) => { // works inside games too; only while in the voice chat
-    globalShortcut.unregisterAll();
-    return MUTE_KEYS.includes(key) && globalShortcut.register(key, () => window.webContents.send('mute-key'));
+    return hold('mute-key', MUTE_KEYS, key);
   });
+  ipcMain.handle('clip-key', (_e, key) => hold('clip-key', CLIP_KEYS, key)); // only while there is something to save
   ipcMain.handle('busy', (_e, on) => {
     const was = busy;
     busy = !!on;

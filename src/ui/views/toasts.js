@@ -3,6 +3,7 @@ import { $, el } from '../util.js';
 import { syncList } from '../motion.js';
 import { summary } from './person.js';
 import { chime } from './sounds.js';
+import { prefs } from '../prefs.js';
 
 export const VOID = { name: 'VOID', avatar: 'logo.svg' }; // when the app itself speaks
 const toasts = new Map();
@@ -23,14 +24,17 @@ export function close(id) {
   draw();
 }
 
+// `news`: only to let me know, so not while I'm busy.
 // `key`: a newer notice with the same key replaces the older one.
-export function toast(person, text, { actions = [], seconds = 6, key = `t${next++}` } = {}) {
+export function toast(person, text, { actions = [], seconds = 6, news = false, key = `t${next++}` } = {}) {
+  if (news && prefs.status === 'busy') return;
   close(key);
   toasts.set(key, { id: key, person, text, actions, timer: setTimeout(() => close(key), seconds * 1000) });
   draw();
 }
 
 export function getAttention(person, text) {
+  if (prefs.status === 'busy' && person !== VOID) return;
   chime('notice');
   if (document.hasFocus()) return;
   window.desktop.attention();

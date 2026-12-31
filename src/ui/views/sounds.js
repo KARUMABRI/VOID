@@ -14,6 +14,7 @@ export const SOUNDS = { // [note in Hz, starts at], in seconds
   update: [[554.37, 0, { ring: 0.5 }], [830.61, 0.11, { ring: 0.5 }], [1108.73, 0.22, { ring: 0.7 }], [1661.22, 0.33, { ring: 0.9, level: 0.6 }]], // a new version is out
   in: [[587.33, 0], [880, 0.07]], // the voice chat
   out: [[880, 0], [587.33, 0.07]],
+  clip: [[1567.98, 0], [2093, 0.06]],
   mute: [[440, 0]],
   unmute: [[698.46, 0]],
 };
@@ -22,7 +23,7 @@ const RING = 0.32;
 
 // Unless it says otherwise, a note is a sine with a faint octave on top, struck
 // softly like glass. Harsher waves lose their edge in a filter.
-export function schedule(ctx, notes, start = ctx.currentTime + 0.02) {
+export function schedule(ctx, notes, start = ctx.currentTime + 0.02, out = ctx.destination) {
   for (const [note, at, { wave = 'sine', to = null, ring: length = RING, level: strength = 1, plain = false } = {}] of notes) {
     const loud = LOUDNESS * strength;
     for (const [pitch, level, ring] of [[note, loud, length], ...(plain ? [] : [[note * 2, loud / 5, length / 2]])]) {
@@ -43,7 +44,7 @@ export function schedule(ctx, notes, start = ctx.currentTime + 0.02) {
         tone.connect(soft);
         soft.connect(volume);
       }
-      volume.connect(ctx.destination);
+      volume.connect(out);
       tone.start(t);
       tone.stop(t + ring);
     }

@@ -2,11 +2,13 @@
 import { $, el, icon, memo } from '../util.js';
 import { state, changed, onRender } from '../state.js';
 import { members, online, nearby } from '../net/contact.js';
+import { isShown } from '../net/status.js';
 import { friends, ask, removeFriend, isFriend, namesake, setChecked } from '../net/friends.js';
 import { safetyNumber } from '../net/identity.js';
 import { card, allLooks } from './person.js';
 import { chooseFiles } from './transfers.js';
 import { inviteFriend } from './friends.js';
+import { openPrivate } from './group.js';
 import { enter } from './home.js';
 import { canEnter } from '../net/open-room.js';
 import { groups, isIn, isOwner, personIn, removePerson } from '../net/groups.js';
@@ -43,11 +45,12 @@ function actions(key, contact, code) {
   if (g && isOwner(g) && isIn(g, code)) list.push(twice('group', 'Remover do grupo', 'Remover do grupo mesmo?', () => removePerson(g, code)));
   if (friend) list.push(twice('friend', friend.status === 'asked' ? 'Cancelar pedido' : 'Remover amigo', 'Remover mesmo?', () => removeFriend(code)));
   else if (code) list.push(button('Adicionar amigo', () => { ask(code, contact ?? personIn(g, code)); render(); }));
+  if (isFriend(code)) list.push(button('Conversar', closing(() => openPrivate(code))));
   if (isFriend(code) && !comparing) list.push(button(friend.checked ? 'Ver identidade' : 'Conferir identidade', () => { comparing = true; render(); }));
-  if (contact && contact.scope !== 'mate') list.push(button('Enviar arquivo', closing(() => chooseFiles(contact))));
+  if (contact && contact.scope !== 'mate' && (contact.scope === 'room' || isShown(contact))) list.push(button('Enviar arquivo', closing(() => chooseFiles(contact))));
   const friendHere = online.get(code);
   if (canEnter(friendHere)) list.push(button('Entrar na sala', closing(() => enter(friendHere.room.code)), 'primary'));
-  else if (contact?.scope === 'friend' && !isInRoom(code) && !state.room?.group) list.push(button('Chamar para a sala', closing(() => inviteFriend(code)), 'primary'));
+  else if (contact?.scope === 'friend' && isShown(contact) && !isInRoom(code) && !state.room?.group) list.push(button('Chamar para a sala', closing(() => inviteFriend(code)), 'primary'));
   return list;
 }
 // Is it really them? Two people compare a number, by voice or in person.
@@ -71,7 +74,7 @@ function render() {
   const person = contact ?? friends.get(shown) ?? (g && isIn(g, shown) ? personIn(g, shown) : null);
   if (!person) { if ($('person').open) $('person').close(); return; }
   const code = contact ? contact.code : shown;
-  memo($('person-card'), allLooks(person).concat(contact?.scope), () => card(person, { undefined: 'Offline', mate: 'Online' }[contact?.scope]));
+  memo($('person-card'), allLooks(person).concat(contact?.scope, contact?.status), () => card(person, contact?.scope !== 'room' && !isShown(contact) ? 'Offline' : contact.status === 'busy' ? 'Ocupado' : { mate: 'Online' }[contact.scope]));
   $('person-voice').hidden = !(contact?.scope === 'room' && contact.voice);
   memo($('person-volume'), [contact], () => {
     if (!contact) return [];
@@ -80,7 +83,7 @@ function render() {
   });
   slider?.show();
   memo($('person-identity'), [person.name, code, comparing, numbers.get(code), isFriend(code), friends.get(code)?.checked, !!namesake(person.name, code)], () => identityOf(person, code));
-  memo($('person-actions'), [shown, contact, code, confirming, comparing, friends.get(code)?.checked, g && isIn(g, code), friends.get(code)?.status, isInRoom(code), state.room, online.get(code)?.room], () => actions(shown, contact, code));
+  memo($('person-actions'), [shown, contact, isShown(contact), code, confirming, comparing, friends.get(code)?.checked, g && isIn(g, code), friends.get(code)?.status, isInRoom(code), state.room, online.get(code)?.room], () => actions(shown, contact, code));
 }
 onRender(() => { if ($('person').open) render(); });
 $('person').addEventListener('close', () => { shown = null; });

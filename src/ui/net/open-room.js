@@ -1,6 +1,7 @@
 /* A room I opened can be visible to my friends: they are told its code over our
    direct line, so they can come in without asking. Guests never pass it on. */
 import { state, changed, onRender } from '../state.js';
+import { prefs } from '../prefs.js';
 import { handle, members, online, whenJoined } from './contact.js';
 import { SEATS } from './room.js';
 
@@ -13,7 +14,7 @@ export function setOpen(open) {
   changed();
 }
 
-const part = () => (state.room?.mine && state.room.open
+const part = () => (state.room?.mine && state.room.open && prefs.status !== 'hidden'
   ? { t: 'room', code: state.room.code, people: members.size + 1 }
   : { t: 'room', code: null });
 

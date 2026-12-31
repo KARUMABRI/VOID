@@ -5,14 +5,14 @@
 import { randomCode } from '../util.js';
 import { state, changed, onRender } from '../state.js';
 import { prefs } from '../prefs.js';
-import { mates, online, nearby, whenJoined, whenGone } from './contact.js';
+import { mates, online, nearby, whenJoined, whenGone, DEFAULT_COLOR } from './contact.js';
 import { ownClips, find, askFor, isAsking } from './clips.js';
-import { circle, call, friends, blocked } from './friends.js';
+import { circle, call, friends, blocked, isFriend } from './friends.js';
 import { identity } from './identity.js';
 import { profile, cleanName, textPart, imageParts, whenProfileArrives, GROUPS_SINCE } from './profile.js';
 import { join, leave } from './room.js';
 import {
-  PEOPLE, KEEP, TEXT, cleanTitle, isCode, signInfo, signMe, signMessage, checkInfo, checkPerson, checkMessage, lacksFile,
+  PEOPLE, KEEP, TEXT, FEELINGS, cleanTitle, isCode, signInfo, signMe, signMessage, signFelt, checkInfo, checkPerson, checkMessage, checkFelt, lacksFile,
   lockOf, proofOf, roomCode, loadGroups, saveGroup, forgetGroup, dontSave,
 } from './group-data.js';
 
@@ -23,15 +23,21 @@ const REMEMBER = 90 * 86400000; // a group I left, to tell those who still count
 const KEY = /^[a-z2-9]{4}(-[a-z2-9]{4}){3}$/;
 const me = identity.code;
 
-/* A group: { id, key, info, people: { code: signed entry }, messages, unread, quiet }.
+/* A group: { id, key, info, people: { code: signed entry }, messages, felt, unread, quiet }.
+   felt: "message/person" -> their reactions, signed.
    info and each entry are described in group-data.js. */
 export const groups = new Map();
+export const privates = new Map(); // conversations with one friend: { dm: their code, ... }, see private.js
+export const chatOf = (id) => groups.get(id) ?? privates.get(id);
+export const chats = () => [...groups.values(), ...privates.values()];
 const past = new Map();    // the ones I left or deleted
 const here = new Map();    // "group/person" -> the room of the group they are in
 const joining = new Map(); // code of who invited me -> { key, end }
 
 for (const g of await loadGroups()) {
-  if (!g.endedAt) groups.set(g.id, g);
+  g.felt ??= {};
+  if (g.dm) privates.set(g.id, g);
+  else if (!g.endedAt) groups.set(g.id, g);
   else if (Date.now() - g.endedAt < REMEMBER) past.set(g.id, g);
   else forgetGroup(g.id);
 }
@@ -65,7 +71,9 @@ export const roomOf = (g, code) => (code === me ? (state.room?.group?.id === g.i
 export function personIn(g, code) {
   if (code === me) return profile;
   const p = g.people[code], c = nearby(code);
-  return c?.name ? c : { ...p?.look, name: friends.get(code)?.name || p?.name || 'Alguém', color: p?.color, code, game: null };
+  if (c?.name) return c;
+  if (g.dm) { const f = friends.get(code); return { ...f, name: f?.name || 'Alguém', color: f?.color ?? DEFAULT_COLOR, code, game: null }; }
+  return { ...p?.look, name: friends.get(code)?.name || p?.name || 'Alguém', color: p?.color, code, game: null };
 }
 whenProfileArrives((c) => {
   if (c.scope === 'room') return;
@@ -160,10 +168,26 @@ async function takePeople(g, list) {
   return fresh;
 }
 
+const isKept = (g, id) => g.messages.some((m) => m.id === id);
+function forgetFelt(g) { // about messages that are gone
+  const ids = new Set(g.messages.map((m) => m.id)), all = Object.entries(g.felt);
+  if (all.some(([, f]) => !ids.has(f.m))) g.felt = Object.fromEntries(all.filter(([, f]) => ids.has(f.m)));
+}
+async function takeFelt(g, list) {
+  const fresh = [];
+  for (const raw of Array.isArray(list) ? list.slice(0, 500) : []) {
+    if (!raw || !isKept(g, raw.m) || g.felt[`${raw.m}/${raw.by}`]?.at >= raw.at) continue;
+    const f = await checkFelt(g.id, raw, g.people[raw.by]?.pub);
+    if (f) { g.felt = { ...g.felt, [`${f.m}/${f.by}`]: f }; fresh.push(f); }
+  }
+  if (fresh.length) { saveGroup(g); changed(); }
+  return fresh;
+}
+
 async function takeMessages(g, list) {
   const have = new Set(g.messages.map((m) => m.id)), fresh = [];
   let completed = false;
-  const oldest = g.messages.length < KEEP ? 0 : g.messages[0].at;
+  const oldest = Math.max(g.cleared ?? 0, g.messages.length < KEEP ? 0 : g.messages[0].at);
   for (const raw of Array.isArray(list) ? list.slice(0, KEEP) : []) {
     const known = raw?.file && g.messages.find((m) => m.id === raw.id && lacksFile(m));
     if (known) { // it had come without the file, through someone on 2.5.5
@@ -177,6 +201,7 @@ async function takeMessages(g, list) {
   }
   if (!fresh.length) { if (completed) { saveGroup(g); changed(); } return fresh; }
   g.messages = [...g.messages, ...fresh].sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1)).slice(-KEEP);
+  forgetFelt(g);
   saveGroup(g);
   changed();
   return fresh;
@@ -207,6 +232,13 @@ const place = (g, code, room) => {
 
 /* ---------- what the others say ---------- */
 
+// What someone with these messages is missing.
+export const handOver = (g, have, from) => {
+  const known = new Set(have);
+  return [...inParts('g-msgs', g.messages.filter((x) => !known.has(x.id) && !(x.at < from))), ...inParts('g-felt', Object.values(g.felt))].map((part) => ({ ...part, g: g.id }));
+};
+const talking = (code, m) => { const g = chatOf(m.g); return g && isIn(g, code) && (!g.dm || isFriend(code)) ? g : null; };
+
 const answers = {
   // Someone with an invitation.
   'g-join'(code, m, { reply }) {
@@ -229,7 +261,7 @@ const answers = {
     const known = groups.get(info.id), was = known ?? past.get(info.id);
     if (was && was.info.owner !== info.owner) { j.end('gone'); return; }
     if (known) { await takeInfo(known, info, m.key); j.end('already', known); return; }
-    const g = { id: info.id, key: m.key, info, people: was?.people ?? {}, messages: [], unread: 0, quiet: false };
+    const g = { id: info.id, key: m.key, info, people: was?.people ?? {}, messages: [], felt: {}, unread: 0, quiet: false };
     g.people[me] = await signMe(g.id, profile, g.people[me], { after: removal(info, me)?.at });
     past.delete(g.id);
     groups.set(g.id, g);
@@ -258,10 +290,9 @@ const answers = {
     if (nearby(code)) await greet(g, nearby(code));
     introduce(nearby(code));
     if (m.rev < g.info.rev) reply({ ...news(g), g: g.id });
-    const have = new Set(Array.isArray(m.have) ? m.have : []);
     const missing = [
       ...inParts('g-people', Object.values(g.people).filter((p) => p.code !== code && !(m.who?.[p.code] >= p.at)).map(bare)),
-      ...inParts('g-msgs', g.messages.filter((x) => !have.has(x.id) && !(x.at < m.from))),
+      ...handOver(g, Array.isArray(m.have) ? m.have : [], m.from),
     ];
     for (const part of missing) reply({ ...part, g: g.id });
   },
@@ -284,10 +315,15 @@ const answers = {
     const g = groups.get(m.g);
     if (g && isIn(g, code)) spread(g, inParts('g-people', await takePeople(g, m.list)), hadIt(m, code));
   },
-  async 'g-msgs'(code, m) {
-    const g = groups.get(m.g);
-    if (!g || !isIn(g, code)) return;
+  async 'g-felt'(code, m) {
+    const g = talking(code, m);
+    if (g) spread(g, inParts('g-felt', await takeFelt(g, m.list)), hadIt(m, code));
+  },
+  async 'g-msgs'(code, m, { reply }) {
+    const g = talking(code, m);
+    if (!g) return;
     const fresh = await takeMessages(g, m.list);
+    if (g.dm) reply({ t: 'g-got', g: g.id, ids: (Array.isArray(m.list) ? m.list : []).map((x) => x?.id).filter((id) => isKept(g, id)) });
     spread(g, inParts('g-msgs', fresh), hadIt(m, code));
     const unseen = fresh.filter((x) => x.by !== me);
     if (!unseen.length || isLooking(g)) return;
@@ -305,13 +341,14 @@ const answers = {
     tell('invite', null, { from: c, name, key: m.key });
   },
 };
+export const onChatMessage = (type, fn) => { answers[type] = fn; };
 circle.message = (code, m, how) => (Object.hasOwn(answers, m.t) ? inTurn(() => answers[m.t](code, m, how)) : undefined);
 
 /* ---------- reading ---------- */
 
 const isLooking = (g) => state.view === 'group' && state.group === g.id && document.hasFocus();
 onRender(() => {
-  const g = groups.get(state.group);
+  const g = chatOf(state.group);
   if (g?.unread && isLooking(g)) { g.unread = 0; saveGroup(g); changed(); }
 });
 addEventListener('focus', changed);
@@ -321,7 +358,7 @@ addEventListener('focus', changed);
 export const createGroup = (name, look = {}) => inTurn(async () => {
   const id = crypto.randomUUID(), key = randomCode(4);
   const info = await signInfo({ id, rev: 1, name: cleanTitle(name), color: look.color ?? profile.color, photo: look.photo ?? null, banner: null, rooms: [{ id: 'geral-1', name: 'Geral' }], removed: [], lock: await lockOf(key), gone: false });
-  const g = { id, key, info, people: { [me]: await signMe(id, profile) }, messages: [], unread: 0, quiet: false };
+  const g = { id, key, info, people: { [me]: await signMe(id, profile) }, messages: [], felt: {}, unread: 0, quiet: false };
   groups.set(id, g);
   saveGroup(g);
   changed();
@@ -347,13 +384,26 @@ export const removePerson = (g, code) => inTurn(async () => {
   setTimeout(tidy, 1000); // let the message out first
 });
 
-export const say = (g, text, file = null) => inTurn(async () => {
+// re: the id of the message it answers.
+export const say = (g, text, file = null, re = null) => inTurn(async () => {
   const words = String(text).trim().slice(0, TEXT);
   if (!words && !file) return;
-  const m = await signMessage(g.id, words, g.messages.at(-1)?.at ?? 0, file);
+  const m = await signMessage(g.id, words, g.messages.at(-1)?.at ?? 0, file, re);
   g.messages = [...g.messages, m].slice(-KEEP);
+  forgetFelt(g);
   saveGroup(g);
   spread(g, { t: 'g-msgs', list: [m] });
+  changed();
+});
+// Adds my emoji to a message, or takes it back.
+export const feel = (g, id, emoji) => inTurn(async () => {
+  const key = `${id}/${me}`, was = g.felt[key]?.e ?? [];
+  const now = was.includes(emoji) ? was.filter((e) => e !== emoji) : [...was, emoji].slice(-FEELINGS);
+  if (!isKept(g, id)) return;
+  const f = await signFelt(g.id, id, now, g.felt[key]?.at);
+  g.felt = { ...g.felt, [key]: f };
+  saveGroup(g);
+  spread(g, { t: 'g-felt', list: [f] });
   changed();
 });
 export function setQuiet(g, quiet) { g.quiet = quiet; saveGroup(g); changed(); }
@@ -361,7 +411,7 @@ export function setQuiet(g, quiet) { g.quiet = quiet; saveGroup(g); changed(); }
 // Kept out of sight for a while, to tell those who weren't online.
 function end(g) {
   groups.delete(g.id);
-  past.set(g.id, Object.assign(g, { endedAt: Date.now(), messages: [], unread: 0 }));
+  past.set(g.id, Object.assign(g, { endedAt: Date.now(), messages: [], felt: {}, unread: 0 }));
   saveGroup(g);
   finish(g);
 }

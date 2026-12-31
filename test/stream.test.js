@@ -36,6 +36,15 @@ scenario('transmissão', async ({ step, open }) => {
     await b.shot('watching');
     return `${ms} ms até a imagem, ${s.height}p ${s.fps} fps, ${s.grade}`;
   });
+  await step('luz em volta da tela, que desliga e liga', async () => {
+    const lit = `(() => { const c = $('ambient'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 60) n++; return n / (d.length / 4); })()`;
+    await b.until(`${lit} > .3`); await b.shot('ambient-on');
+    await b.ev("T.setPref('ambient', false)"); await sleep(700);
+    assert(await b.ev(`!T.isLit() && ${lit} === 0 && getComputedStyle($('ambient')).opacity === '0'`), 'still lit');
+    await b.shot('ambient-off');
+    await b.ev("T.setPref('ambient', true)"); await b.until(`T.isLit() && ${lit} > .3`);
+    return `${Math.round(await b.ev(lit) * 100)}% do fundo aceso`;
+  });
   await step('som estéreo e vídeo pela placa', async () => {
     const r = JSON.parse(await a.ev(`(async () => { const r = [...(await ${friend}.out.pc.getStats()).values()]; const v = r.find((s) => s.type === 'outbound-rtp' && s.kind === 'video'); return JSON.stringify([v.encoderImplementation, r.some((s) => s.sdpFmtpLine?.includes('stereo=1'))]); })()`));
     assert(r[1], 'audio is not stereo');

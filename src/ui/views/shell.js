@@ -4,6 +4,7 @@ import { state, changed, onRender } from '../state.js';
 import { morph, syncList } from '../motion.js';
 import { profile } from '../net/profile.js';
 import { online } from '../net/contact.js';
+import { isShown } from '../net/status.js';
 import { roomText } from '../net/open-room.js';
 import { requests } from '../net/friends.js';
 import { looks, summary } from './person.js';
@@ -53,10 +54,11 @@ onRender(() => {
   memo($('rail-me'), looks(profile), () => summary(profile, undefined, profile.name || 'Seu perfil'));
   $('request-count').hidden = !requests.size;
   $('request-count').textContent = requests.size;
-  syncList($('rail-friends'), [...online.values()], (c) => c.key,
+  const here = [...online.values()].filter(isShown);
+  syncList($('rail-friends'), here, (c) => c.key,
     (c) => el('button', { className: 'chip', onclick: () => openPerson(c.key) }),
-    (node, c) => { node.title = c.game ? `${c.name}, jogando ${c.game.name}` : c.name; node.ariaLabel = node.title; memo(node, [...looks(c), c.room], () => summary(c, roomText(c) ?? undefined)); });
-  $('rail-title').hidden = !online.size;
+    (node, c) => { node.classList.toggle('busy', c.status === 'busy'); node.title = c.game ? `${c.name}, jogando ${c.game.name}` : c.name; node.ariaLabel = node.title; memo(node, [...looks(c), c.room], () => summary(c, roomText(c) ?? undefined)); });
+  $('rail-title').hidden = !here.length;
 });
 showView();
 

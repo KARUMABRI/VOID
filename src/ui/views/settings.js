@@ -11,6 +11,7 @@ function apply() {
   const root = document.documentElement.style;
   root.setProperty('--h', hue);
   root.setProperty('--s', strength);
+  root.setProperty('--b', prefs.blur);
   document.body.dataset.background = prefs.background;
   document.body.classList.toggle('clear', !prefs.blur);
   document.body.classList.toggle('calm', !prefs.motion);
@@ -63,11 +64,11 @@ choices('s-size', 'size', [[90, 'Menor'], [100, 'Normal'], [110, 'Maior'], [125,
 choices('s-approve', 'approve', [['all', 'Todos'], ['strangers', 'Quem não é amigo'], ['none', 'Ninguém']]);
 choices('s-autoplay', 'autoplay', [['always', 'Sempre'], ['hover', 'Com o mouse em cima'], ['never', 'Nunca']]);
 
-for (const [id, key] of [['s-blur', 'blur'], ['s-motion', 'motion'], ['s-away', 'pauseAway']]) {
+for (const [id, key] of [['s-ambient', 'ambient'], ['s-motion', 'motion'], ['s-away', 'pauseAway']]) {
   $(id).onchange = () => setPref(key, $(id).checked);
   refresh.push(() => { $(id).checked = prefs[key]; });
 }
-for (const [id, key] of [['s-hue', 'hue'], ['s-strength', 'strength']]) {
+for (const [id, key] of [['s-hue', 'hue'], ['s-strength', 'strength'], ['s-blur', 'blur']]) {
   $(id).oninput = () => setPref(key, Number($(id).value));
   refresh.push(() => { $(id).value = prefs[key]; });
 }
@@ -76,6 +77,7 @@ $('s-reset').onclick = resetLook;
 function update() {
   apply();
   refresh.forEach((fn) => fn());
+  $('s-blur-now').textContent = prefs.blur ? `${Math.round(prefs.blur * 100)}%` : 'Desligado';
   $('s-own').hidden = prefs.theme !== 'own';
   $('s-away-row').hidden = prefs.autoplay === 'never';
   $('s-autoplay-hint').textContent = {

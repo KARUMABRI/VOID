@@ -3,17 +3,20 @@
 import { visible } from '../util.js';
 import { changed } from '../state.js';
 import { handle, broadcast, DEFAULT_COLOR } from './contact.js';
+import { prefs, whenPrefsChange } from '../prefs.js';
+import { cleanStatus } from './status.js';
 import { cleanSound } from '../entrances.js';
 import { cleanClips, drawFitted, isMoving, makeClip, ownClips, wantClips } from './clips.js';
 
 export const IMAGES = { avatar: { w: 256, h: 256 }, banner: { w: 1020, h: 340 } };
-const PROTOCOL = 4; // 3: knows groups, 4: files in groups
+const PROTOCOL = 5; // 3: knows groups, 4: files in groups, 5: private chats, replies and reactions
 const PART = 12000; // characters per message; the data channel refuses 16 KB or more
 const MAX_PARTS = 40;
 
 export const cleanName = (n) => visible(n).trim().slice(0, 24) || 'Amigo';
 export const GROUPS_SINCE = 3;
 export const FILES_SINCE = 4;
+export const CHATS_SINCE = 5;
 export const cleanColor = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : DEFAULT_COLOR);
 
 export const FRAMES = ['none', 'ring', 'glow', 'spin'];
@@ -29,6 +32,7 @@ export const profile = { name: '', bio: '', color: DEFAULT_COLOR, avatar: null, 
 try { Object.assign(profile, JSON.parse(localStorage.profile || '{}')); } catch { /* start fresh */ }
 profile.name ||= localStorage.name || '';
 profile.game = null;
+profile.hours = []; // hours.js
 profile.style = cleanStyle(profile.style);
 profile.clips = cleanClips(profile.clips);
 // When I come in. cleanSound lets 'undefined' through, and has to: up to 2.5.8 that is what people signed in their groups.
@@ -37,7 +41,7 @@ ownClips(() => Object.values(profile.clips));
 if (profile.color === '#ffc247') profile.color = DEFAULT_COLOR; // the default before 2.1
 
 export function saveProfile() {
-  const { game, ...saved } = profile;
+  const { game, hours, ...saved } = profile;
   try { localStorage.profile = JSON.stringify(saved); return true; } catch { return false; }
 }
 
@@ -45,9 +49,9 @@ export const shownGame = (p) => (p === profile && !p.showGame ? null : p.game);
 
 /* ---------- sending ---------- */
 
-export const textPart = () => ({ t: 'profile', v: PROTOCOL, files: true, name: profile.name, bio: profile.bio, color: profile.color, style: profile.style, clips: profile.clips });
+export const textPart = () => ({ t: 'profile', v: PROTOCOL, files: true, name: profile.name, bio: profile.bio, color: profile.color, style: profile.style, clips: profile.clips, status: prefs.status });
 export function gamePart() {
-  const g = shownGame(profile);
+  const g = prefs.status === 'hidden' ? null : shownGame(profile);
   return { t: 'game', name: g?.name ?? null, ms: g ? Date.now() - g.since : 0 }; // elapsed: clocks differ between PCs
 }
 export function imageParts(kind) {
@@ -119,6 +123,7 @@ handle('profile', (c, m) => {
   c.color = cleanColor(m.color);
   c.style = cleanStyle(m.style);
   c.clips = cleanClips(m.clips);
+  c.status = cleanStatus(m.status);
   c.files = m.files === true;
   c.version = Number.isInteger(m.v) ? m.v : 1;
   updated(c);
@@ -146,6 +151,7 @@ handle('img', (c, m) => {
   if (/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+=*$/.test(data)) { c[m.kind] = data; updated(c); }
 });
 
+whenPrefsChange((key) => { if (key === 'status') broadcast(textPart(), gamePart()); });
 window.desktop.onGame((game) => {
   profile.game = game;
   broadcast(gamePart());

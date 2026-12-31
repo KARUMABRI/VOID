@@ -6,10 +6,12 @@ import { identity, codeOf, verify } from './identity.js';
 import { cleanSound } from '../entrances.js';
 import { cleanColor, cleanName } from './profile.js';
 import { isWeb } from './clips.js';
+import { isEmoji } from './emoji.js';
 
 export const PEOPLE = 30; // everybody online has a direct line to everybody else
 export const ROOMS = 12;
 export const KEEP = 300;  // messages
+export const FEELINGS = 6; // different emojis from one person on one message
 export const TEXT = 2000; // characters in one
 export const PHOTO = 9000; // of the group
 export const LARGEST = 500e6; // a file in the chat, in bytes
@@ -32,6 +34,8 @@ const infoText = (i) => JSON.stringify(['group', i.id, i.rev, i.owner, i.name, i
 const webText = (i) => JSON.stringify(['group-web', i.id, i.rev, i.web]);
 const personText = (id, p) => JSON.stringify(['person', id, p.code, p.name, p.color, p.sound, p.at, p.since, p.out]);
 const fileText = (id, m, f) => JSON.stringify(['group-file', id, m.id, f.hash, f.name, f.size, f.w, f.h]); // apart, as above
+const replyText = (id, m, to) => JSON.stringify(['group-reply', id, m.id, to]);
+const feltText = (id, f) => JSON.stringify(['group-felt', id, f.m, f.by, f.at, f.e]);
 const messageText = (id, m) => JSON.stringify(['message', id, m.id, m.by, m.at, m.text]);
 
 export async function signInfo(info) {
@@ -48,10 +52,17 @@ const CLIP = '📎 ';
 export const lacksFile = (m) => !m.file && m.text.startsWith(CLIP); // or came through someone who dropped it
 export const isPhoto = (f) => !!f.w && f.size <= PICTURE_LARGEST;
 
-export async function signMessage(id, words, after, file = null) {
+// re: the id of the message this one answers.
+export async function signMessage(id, words, after, file = null, re = null) {
   const f = file && { ...file, name: cleanFileName(file.name) }, text = f ? `${CLIP}${f.name}, ${sizeText(f.size)}` : words;
   const m = { id: hex(crypto.getRandomValues(new Uint8Array(6))), by: identity.code, at: Math.max(Date.now(), after + 1), text };
-  return { ...m, sig: await identity.sign(messageText(id, m)), ...(f && { file: { ...f, sig: await identity.sign(fileText(id, m, f)) } }) };
+  return { ...m, sig: await identity.sign(messageText(id, m)), ...(f && { file: { ...f, sig: await identity.sign(fileText(id, m, f)) } }), ...(re && { re: { id: re, sig: await identity.sign(replyText(id, m, re)) } }) };
+}
+
+// How I feel about a message: all my emojis on it, replacing the ones before.
+export async function signFelt(id, m, e, after = 0) {
+  const f = { m, by: identity.code, at: Math.max(Date.now(), after + 1), e };
+  return { ...f, sig: await identity.sign(feltText(id, f)) };
 }
 
 /* ---------- checking what arrives: each returns a clean copy, or null ---------- */
@@ -81,7 +92,13 @@ export async function checkMessage(id, m, pub) {
   const clean = { id: m.id, by: m.by, at: m.at, text: m.text, sig: String(m.sig) };
   if (!await verify(pub, messageText(id, clean), clean.sig)) return null;
   const file = m.file && await checkFile(id, clean, m.file, pub);
-  return file ? { ...clean, file } : clean;
+  const re = m.re && ID.test(m.re.id) && await verify(pub, replyText(id, clean, m.re.id), String(m.re.sig)) ? { id: m.re.id, sig: String(m.re.sig) } : null;
+  return { ...clean, ...(file && { file }), ...(re && { re }) };
+}
+export async function checkFelt(id, f, pub) {
+  if (!pub || !whole(f.at) || f.at > Date.now() + DAY || !Array.isArray(f.e) || f.e.length > FEELINGS || !f.e.every(isEmoji) || new Set(f.e).size !== f.e.length) return null;
+  const clean = { m: f.m, by: f.by, at: f.at, e: [...f.e], sig: String(f.sig) };
+  return await verify(pub, feltText(id, clean), clean.sig) ? clean : null;
 }
 const side = (n) => (Number.isSafeInteger(n) && n > 0 && n <= 30000 ? n : null);
 async function checkFile(id, m, f, pub) {
@@ -122,11 +139,14 @@ const dirty = new Map();
 let timer = null;
 export function saveGroup(g) { // several changes in a row are written once
   dirty.set(g.id, g);
-  timer ??= setTimeout(async () => {
-    timer = null;
-    const list = [...dirty.values()];
-    dirty.clear();
-    await store('readwrite', (s) => { for (const x of list) s.put(x); }).catch((e) => console.warn('groups', e));
-  }, 150);
+  timer ??= setTimeout(saveNow, 150);
 }
+export async function saveNow() {
+  clearTimeout(timer);
+  timer = null;
+  const list = [...dirty.values()];
+  dirty.clear();
+  if (list.length) await store('readwrite', (s) => { for (const x of list) s.put(x); }).catch((e) => console.warn('groups', e));
+}
+addEventListener('pagehide', saveNow);
 export const dontSave = (id) => dirty.delete(id);

@@ -4,7 +4,7 @@ const { spawn } = require('child_process');
 const path = require('path');
 
 const AT_ONCE = 6;
-const waiting = ['voice', 'groups', 'security', 'mic', 'gifs', 'fit', 'shared', 'music', 'youtube', 'paths', 'patience', 'stream', 'friends', 'look', 'files', 'door', 'invite', 'report', 'open-room', 'update', 'sounds', 'falling', 'tray'];
+const waiting = ['voice', 'chat', 'status', 'together', 'groups', 'security', 'mic', 'gifs', 'fit', 'shared', 'music', 'youtube', 'paths', 'patience', 'stream', 'friends', 'look', 'files', 'door', 'invite', 'report', 'open-room', 'update', 'sounds', 'falling', 'tray'];
 const times = [], results = [];
 const run = (name) => new Promise((resolve) => {
   const start = Date.now();
@@ -15,7 +15,7 @@ const run = (name) => new Promise((resolve) => {
 });
 const worker = async () => { while (waiting.length) results.push(await run(waiting.shift())); };
 Promise.all(Array.from({ length: AT_ONCE }, worker)).then(async () => {
-  results.push(await run('steady')); // measures speed, so nothing else may be running
+  results.push(await run('steady'), await run('replay')); // measures speed, so nothing else may be running
   const ok = results.every(Boolean);
   console.log(`${times.join(', ')}\n${ok ? 'Tudo passou.' : 'Houve falhas.'}`);
   process.exit(ok ? 0 : 1);

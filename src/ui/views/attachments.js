@@ -1,7 +1,7 @@
 // Photos and files in the chat of a group: choosing them, and how they look there.
 import { $, el, icon, sizeText } from '../util.js';
 import { state, changed, onRender } from '../state.js';
-import { groups } from '../net/groups.js';
+import { chatOf } from '../net/groups.js';
 import { isPhoto } from '../net/group-data.js';
 import { share, get, show, whereIs, pictureUrl } from '../net/attachments.js';
 import { toast, VOID } from './toasts.js';
@@ -90,13 +90,15 @@ const WHY = {
   full: () => 'Não há espaço suficiente no disco.',
   unreadable: (name) => `Não consegui ler ${name}. Se for uma pasta, compacte em ZIP antes.`,
 };
-export async function sendStaged(g) {
+// re: the first one answers this message.
+export async function sendStaged(g, re = null) {
   if (sending) return;
   sending = true;
   drawStaged();
   try {
     for (const s of [...staged]) {
-      const how = await share(g, s.file, s);
+      const how = await share(g, s.file, s, re);
+      re = null;
       if (how !== 'ok') toast(VOID, WHY[how](s.file.name), { seconds: 12 });
       unstage([s]);
     }
@@ -109,4 +111,4 @@ $('g-file').onchange = () => { const files = [...$('g-file').files]; $('g-file')
 $('g-text').onpaste = (e) => { if (e.clipboardData.files.length) { e.preventDefault(); stage(e.clipboardData.files); } };
 const page = $('view-group');
 page.ondragover = (e) => { if (!e.dataTransfer.types.includes('Files')) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; };
-page.ondrop = (e) => { if (!e.dataTransfer.files.length || !groups.has(state.group)) return; e.preventDefault(); e.stopPropagation(); stage(e.dataTransfer.files); };
+page.ondrop = (e) => { if (!e.dataTransfer.files.length || !chatOf(state.group)) return; e.preventDefault(); e.stopPropagation(); stage(e.dataTransfer.files); };

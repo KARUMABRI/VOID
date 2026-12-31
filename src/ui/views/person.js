@@ -38,7 +38,18 @@ export function summary(p, detail, name = displayName(p)) {
 
 // What summary() and card() show, for memo().
 export const looks = (p) => [p.name, p.color, p.avatar, p.style, clipOf(p, 'avatar'), shownGame(p)?.name];
-export const allLooks = (p) => [...looks(p), p.bio, p.banner, clipOf(p, 'banner'), shownGame(p) && elapsed(shownGame(p).since)];
+export const allLooks = (p) => [...looks(p), p.bio, p.banner, clipOf(p, 'banner'), shownGame(p) && elapsed(shownGame(p).since), hoursText(p)];
+
+const inHours = (ms) => { const m = Math.round(ms / 60000); return m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`; };
+const hoursText = (p) => (p.hours ?? []).map((g) => `${g.name} ${inHours(g.ms)}`).join(', ');
+function week(p) { // the games of the last seven days
+  const most = p.hours[0].ms;
+  return el('section', { className: 'week' }, el('h4', { textContent: 'Últimos 7 dias' }), el('ul', {}, ...p.hours.map((g) => {
+    const bar = el('i');
+    bar.style.width = `${Math.max(3, (g.ms / most) * 100)}%`;
+    return el('li', {}, el('b', { textContent: g.name, title: g.name }), el('span', { textContent: inHours(g.ms) }), bar);
+  })));
+}
 
 export function banner(p, { still = false } = {}) {
   const clip = still ? null : clipOf(p, 'banner');
@@ -57,7 +68,7 @@ export function card(p, idle = 'Não está jogando nada agora') {
     : [idle];
   const node = el('article', { className: p.style?.tint ? 'card tinted' : 'card' }, banner(p), portrait(p), el('h3', { textContent: p.name || 'Seu nome' }),
     ...(p.bio ? [el('p', { className: 'bio', textContent: p.bio })] : []),
-    el('div', { className: 'game' }, ...doing));
+    el('div', { className: 'game' }, ...doing), ...(p.hours?.length ? [week(p)] : []));
   colours(node, p);
   return node;
 }

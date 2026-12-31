@@ -37,6 +37,8 @@ contextBridge.exposeInMainWorld('desktop', {
   onMusic: (fn) => ipcRenderer.on('music', (_e, now) => fn(now)),
   muteKey: (key) => ipcRenderer.invoke('mute-key', key),
   onMuteKey: (fn) => ipcRenderer.on('mute-key', () => fn()),
+  clipKey: (key) => ipcRenderer.invoke('clip-key', key),
+  onClipKey: (fn) => ipcRenderer.on('clip-key', () => fn()),
   usage: () => ipcRenderer.invoke('usage'),
   busy: (on) => ipcRenderer.invoke('busy', on),
   settled: (on) => ipcRenderer.invoke('settled', on),

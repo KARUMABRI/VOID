@@ -3,6 +3,7 @@ import { $, el, memo } from '../util.js';
 import { onRender } from '../state.js';
 import { syncList } from '../motion.js';
 import { online } from '../net/contact.js';
+import { shownFriend } from '../net/status.js';
 import { friends } from '../net/friends.js';
 import { profile, prepare } from '../net/profile.js';
 import { drawFitted, fitted, keepPicture } from '../net/clips.js';
@@ -121,12 +122,12 @@ function drawInvite() {
   $('invite-title').textContent = `Chamar para ${g.info.name}`;
   $('invite-code').textContent = inviteCode(g);
   const list = [...friends.values()].filter((f) => f.status === 'friend' && !isIn(g, f.code))
-    .sort((a, b) => online.has(b.code) - online.has(a.code) || a.name.localeCompare(b.name));
+    .sort((a, b) => !!shownFriend(b.code) - !!shownFriend(a.code) || a.name.localeCompare(b.name));
   $('invite-none').hidden = list.length > 0;
   syncList($('invite-list'), list, (f) => f.code,
     (f) => el('li', {}, el('div', { className: 'open' }), el('button', { textContent: 'Chamar', ariaLabel: `Chamar ${f.name}`, async onclick() { invited.set(f.code, RESULT[await inviteTo(groups.get(inviting), f.code)]); drawInvite(); } })),
     (row, f) => {
-      const here = online.has(f.code), p = online.get(f.code) ?? f, note = here ? invited.get(f.code) : 'Offline';
+      const here = !!shownFriend(f.code), p = online.get(f.code) ?? f, note = here ? invited.get(f.code) : 'Offline';
       row.classList.toggle('offline', !here);
       row.lastChild.hidden = !!note;
       memo(row.firstChild, [...looks(p), note], () => summary(p, note ?? ''));

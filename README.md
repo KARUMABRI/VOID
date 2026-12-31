@@ -9,13 +9,19 @@ App para Windows que mostra a tela e o som do PC para os amigos, com conexão di
 - Som de entrada à escolha de cada um, na call e nos grupos
 - Spotify na call: quem está na voz ouve o som do Spotify aberto no seu PC, com volume próprio, e pode adicionar músicas para tocar a seguir
 - YouTube na call: todos veem e ouvem o mesmo vídeo no mesmo ponto, com fila
+- Respostas, reações e @ no chat, e conversa particular com um amigo, que espera os dois estarem com o app aberto
+- Várias telas ao mesmo tempo, com uma grande e as outras pequenas, e emojis que flutuam por cima da transmissão
+- Mesa de sons na call
+- Clipe dos últimos 30 segundos com uma tecla, guardado só no seu PC
 - Lista de amigos, com quem está online e o que está jogando
+- Status disponível, ocupado ou invisível, e as horas jogadas na semana só para quem você deixar ver
 - Perfil com foto e banner (parados, GIF ou vídeo curto), cores, moldura e recado
 - Ajuste do tamanho e da posição de cada foto e banner, e busca de GIFs dentro do app pela [KLIPY](https://klipy.com)
 - Sala visível para os amigos, sem precisar de código (opcional)
 - Você aprova quem entra na sala, e pode criar convites com prazo e limite de pessoas
 - Cada PC prova quem é por uma chave própria, e dois amigos podem comparar um número para ter certeza
 - Animação de fundo opcional, com luz, água ou neve que reagem às mensagens e às bordas
+- Iluminação cinematográfica em volta da tela e intensidade do desfoque, que dá para ajustar ou desligar
 - Cor, fundo e tamanho do app à sua escolha, com controle da reprodução automática
 - Envio de arquivos direto para um amigo, conferidos por SHA-256 na chegada
 - Teste da conexão direta e pedido de caminho ao roteador (UPnP), que dá para desligar em Ajustes

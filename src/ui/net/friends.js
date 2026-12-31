@@ -172,7 +172,6 @@ function connected(code, conn) {
   strangers.delete(code);
   const f = friends.get(code);
   f.status = 'friend';
-  f.lastSeen = Date.now();
   const { name, color, bio, avatar, style, clips } = f;
   const mate = mates.release(code); // the same lines, now as a friend
   const c = online.connect(code, conn, conn.session, { name, color, bio, avatar, code, ...(style && { style }), ...(clips && { clips }) });
@@ -229,9 +228,11 @@ function friendMessage(code, conn, session, m) {
 whenProfileArrives((c) => {
   const f = c.scope === 'friend' && friends.get(c.key);
   if (!f) return;
+  const first = c.status !== 'hidden' && !c.wasSeen;
+  if (first) { c.wasSeen = true; f.lastSeen = Date.now(); }
   const { name, color, bio, avatar, style, clips } = c;
   const now = { name, color, bio, avatar, style, clips };
-  if (Object.entries(now).every(([k, v]) => JSON.stringify(f[k]) === JSON.stringify(v))) return;
+  if (!first && Object.entries(now).every(([k, v]) => JSON.stringify(f[k]) === JSON.stringify(v))) return;
   Object.assign(f, now);
   save();
 });

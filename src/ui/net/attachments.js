@@ -7,7 +7,7 @@ import { changed } from '../state.js';
 import { prefs } from '../prefs.js';
 import { handle, nearby } from './contact.js';
 import { BLOCK, SUM_START, chain, fetchStored, sendStored, lending } from './files.js';
-import { groups, isIn, peopleOf, say } from './groups.js';
+import { chats, isIn, peopleOf, say } from './groups.js';
 import { LARGEST, isPhoto } from './group-data.js';
 import { FILES_SINCE } from './profile.js';
 import { identity } from './identity.js';
@@ -43,7 +43,7 @@ const fits = (size) => !limit() || used() + coming() + size <= limit();
 // Those whose message is gone from the chat come first.
 export function oldest(left) {
   const sent = new Map();
-  for (const g of groups.values()) for (const m of g.messages) if (m.file) sent.set(m.file.hash, Math.max(m.at, sent.get(m.file.hash) ?? 0));
+  for (const g of chats()) for (const m of g.messages) if (m.file) sent.set(m.file.hash, Math.max(m.at, sent.get(m.file.hash) ?? 0));
   const list = [];
   let stay = used(), bytes = 0;
   for (const [hash, size] of [...held].sort((a, b) => (sent.get(a[0]) ?? 0) - (sent.get(b[0]) ?? 0))) {
@@ -64,7 +64,7 @@ export async function erase(list) {
 /* ---------- sending ---------- */
 
 // Resolves to 'ok', 'large', 'limit', 'full' or 'unreadable'.
-export async function share(g, file, look = {}) {
+export async function share(g, file, look = {}, re = null) {
   if (file.size > LARGEST) return 'large';
   if (!fits(file.size)) { listeners.forEach((fn) => fn(file.size)); return 'limit'; }
   const id = crypto.randomUUID();
@@ -80,7 +80,7 @@ export async function share(g, file, look = {}) {
     await desktop.fileFinish(id, hash);
     held.set(hash, file.size);
     removed.delete(hash);
-    await say(g, '', { hash, name: file.name, size: file.size, w: look.w ?? null, h: look.h ?? null });
+    await say(g, '', { hash, name: file.name, size: file.size, w: look.w ?? null, h: look.h ?? null }, re);
     touch();
     return 'ok';
   } catch (e) {
@@ -125,7 +125,7 @@ function from(g, m) { // who to ask: the sender first
   return near.find((c) => c?.version >= FILES_SINCE && !c.lacks?.has(m.file.hash) && busy(c) < FROM_ONE);
 }
 function work() {
-  for (const g of groups.values()) {
+  for (const g of chats()) {
     for (const m of g.messages.toReversed()) { // the newest first
       if (fetching.size >= AT_ONCE) return;
       const { file } = m;
@@ -151,12 +151,12 @@ function fetchFrom(c, file) {
   touch();
 }
 setInterval(work, 1500);
-setInterval(() => { for (const g of groups.values()) for (const p of peopleOf(g)) nearby(p.code)?.lacks?.clear(); }, 45000);
+setInterval(() => { for (const g of chats()) for (const p of peopleOf(g)) nearby(p.code)?.lacks?.clear(); }, 45000);
 
-/* ---------- lending: only what is in a group we share ---------- */
+/* ---------- lending: only what is in a chat we share ---------- */
 
 handle('file-want', (c, m) => {
-  const mine = [...groups.values()].some((g) => isIn(g, c.key) && g.messages.some((x) => x.file?.hash === m.hash));
+  const mine = chats().some((g) => isIn(g, c.key) && g.messages.some((x) => x.file?.hash === m.hash));
   if (typeof m.id !== 'string' || !/^[0-9a-f-]{36}$/.test(m.id)) return;
   if (!mine || !held.has(m.hash) || lending(c) >= LEND) { c.send({ t: 'file-no', id: m.id }); return; }
   sendStored(c, m.id, m.hash, held.get(m.hash));
