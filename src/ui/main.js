@@ -7,6 +7,7 @@ import './views/room.js';
 import './views/friends.js';
 import './views/profile.js';
 import './views/transfers.js';
+import './views/sounds.js';
 
 changed();
 start();

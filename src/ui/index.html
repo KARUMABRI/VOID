@@ -43,7 +43,7 @@
           </label>
           <p id="home-status" role="status"></p>
         </form>
-        <div id="display" aria-hidden="true"><div id="display-screen"></div></div>
+        <div id="display" aria-hidden="true"><div id="display-glow"></div><div id="display-screen"></div></div>
       </div>
       <div id="room" hidden>
         <header class="bar-top">
@@ -92,7 +92,10 @@
           <input type="file" id="banner-file" accept="image/*" hidden>
           <div class="box"><label class="setting"><span>Nome</span><input id="p-name" maxlength="24" autocomplete="off"></label></div>
           <div class="box"><textarea id="p-bio" maxlength="160" rows="3" placeholder="Um recado para os amigos" aria-label="Recado"></textarea></div>
-          <div class="box"><label class="setting"><span>Mostrar aos amigos o que estou jogando</span><input type="checkbox" class="switch" id="p-game"></label></div>
+          <div class="box">
+            <label class="setting"><span>Mostrar aos amigos o que estou jogando</span><input type="checkbox" class="switch" id="p-game"></label>
+            <label class="setting"><span>Sons da sala e dos avisos</span><input type="checkbox" class="switch" id="p-sounds"></label>
+          </div>
           <p id="p-status" role="status"></p>
         </div>
       </div>

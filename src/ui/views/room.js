@@ -6,7 +6,7 @@ import { members } from '../net/contact.js';
 import { leave } from '../net/room.js';
 import { profile } from '../net/profile.js';
 import { watch, unwatch, stopShare } from '../net/stream.js';
-import { avatar, looks, summary } from './person.js';
+import { avatar, banner, looks, summary } from './person.js';
 import { openPerson } from './dialog.js';
 import { openPicker } from './picker.js';
 import { copyButton, go } from './shell.js';
@@ -21,6 +21,7 @@ const volumes = new Map(); // name -> volume, kept if they drop and return
 function makeTile(c) {
   const button = (textContent, onclick, className) => el('button', { textContent, onclick, className });
   const video = el('video', { autoplay: true, playsInline: true, volume: volumes.get(c.name) ?? 1 });
+  const haze = el('div', { className: 'haze' }); // their banner, out of focus, until we watch
   const invite = el('div', { className: 'invite' });
   const repairing = el('div', { className: 'repairing', textContent: 'Reconectando…', hidden: true });
   const who = el('span', { className: 'who' });
@@ -29,11 +30,11 @@ function makeTile(c) {
   const full = () => (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen());
   const big = button('Ampliar', () => { state.focus = state.focus === c ? null : c; changed(); }, 'enlarge');
   const bar = el('div', { className: 'bar' }, who, volume, big, button('Tela cheia', full, 'full'), button('Parar de assistir', () => unwatch(c), 'stop'));
-  const root = el('div', { className: 'tile' }, video, invite, repairing, bar);
+  const root = el('div', { className: 'tile' }, video, haze, invite, repairing, bar);
   root.style.viewTransitionName = `tile-${c.key}`;
   video.ondblclick = full;
   video.onloadeddata = () => play(video, 'appear');
-  return Object.assign(root, { video, invite, repairing, who, big, bar });
+  return Object.assign(root, { video, haze, invite, repairing, who, big, bar });
 }
 
 function updateTile(t, c, count) {
@@ -41,7 +42,8 @@ function updateTile(t, c, count) {
   const showing = !!stream && (c.in.wasConnected || c.in.connected);
   if (t.video.srcObject !== stream) t.video.srcObject = stream;
   t.video.hidden = t.bar.hidden = !showing;
-  t.invite.hidden = showing;
+  t.invite.hidden = t.haze.hidden = showing;
+  memo(t.haze, [c.color, c.banner], () => [banner(c)]);
   t.repairing.hidden = !showing || c.in.connected;
   t.big.hidden = count < 2;
   t.big.textContent = state.focus === c ? 'Ver todas' : 'Ampliar';

@@ -48,5 +48,6 @@ function swap() {
 onRender(() => {
   if ($('room').hidden === !!state.room) morph(swap, 'turning');
   if (document.activeElement !== $('name')) $('name').value = profile.name;
+  memo($('display-glow'), [profile.color, profile.banner], () => [banner(profile)]);
   memo($('display-screen'), [profile.name, profile.color, profile.avatar, profile.banner], () => [banner(profile), el('div', { className: 'veil' }), avatar(profile), el('h3', { textContent: profile.name || 'Quem é você?' })]);
 });

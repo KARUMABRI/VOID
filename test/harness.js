@@ -7,7 +7,7 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const OUT = process.env.VOID_SHOTS || path.join(os.tmpdir(), 'void-test');
-const MODULES = ['state.js', 'net/broker.js', 'net/contact.js', 'net/room.js', 'net/stream.js', 'net/files.js', 'net/friends.js', 'net/profile.js', 'net/identity.js'];
+const MODULES = ['state.js', 'net/broker.js', 'net/contact.js', 'net/room.js', 'net/stream.js', 'net/files.js', 'net/friends.js', 'net/profile.js', 'net/identity.js', 'views/sounds.js'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const opened = [];
 
@@ -44,7 +44,7 @@ async function open(name, port, { data = fs.mkdtempSync(path.join(os.tmpdir(), '
   await cdp('Runtime.enable');
   await until("document.readyState === 'complete' && location.pathname.endsWith('index.html')");
   // A real notification makes Electron point the Start menu shortcut at this copy.
-  const quiet = 'window.Notification = class {};';
+  const quiet = "window.Notification = class {}; localStorage.sounds = '0';"; // and no chimes on this PC
   await cdp('Page.addScriptToEvaluateOnNewDocument', { source: quiet });
   await ev(quiet);
   if (modules) {
@@ -52,7 +52,7 @@ async function open(name, port, { data = fs.mkdtempSync(path.join(os.tmpdir(), '
     await until("$('my-code').textContent");
   }
   return {
-    name, ev, until, cdp, data, problems,
+    name, ev, until, cdp, data, problems, pid: child.pid,
     kill: () => child.kill(),
     close: () => cdp('Page.close'),
     show: (how) => execFileSync('powershell.exe', ['-NoProfile', '-c', `Add-Type -Name W -Namespace N -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);'; [N.W]::ShowWindow((Get-Process -Id ${child.pid}).MainWindowHandle, ${{ minimized: 6, normal: 9 }[how]})`]),

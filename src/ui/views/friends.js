@@ -9,6 +9,7 @@ import { looks, summary } from './person.js';
 import { openPerson, isInRoom } from './dialog.js';
 import { enter, createRoom } from './home.js';
 import { toast, close, getAttention } from './toasts.js';
+import { chime } from './sounds.js';
 import { copyButton, go } from './shell.js';
 
 export async function inviteFriend(code) {
@@ -84,6 +85,6 @@ onFriendNews((kind, p) => {
     if (state.room?.code === p.room) return;
     toast(person, text, { key: `invite-${p.code}`, seconds: 120, actions: [['Agora não'], ['Entrar', () => enter(p.room), 'primary']] });
     getAttention(person, text);
-  } else if (kind === 'accepted') toast(person, 'Agora vocês são amigos');
-  else if (kind === 'refused') toast(person, 'O pedido de amizade foi recusado');
+  } else if (kind === 'accepted') { toast(person, 'Agora vocês são amigos'); chime('notice'); }
+  else if (kind === 'refused') { toast(person, 'O pedido de amizade foi recusado'); chime('notice'); }
 });

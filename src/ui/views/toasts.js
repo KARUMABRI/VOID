@@ -1,7 +1,8 @@
-// Short notices in the corner, plus a Windows notification when we're hidden.
+// Short notices in the corner, plus a chime and, when we're hidden, a Windows notification.
 import { $, el } from '../util.js';
 import { syncList } from '../motion.js';
 import { summary } from './person.js';
+import { chime } from './sounds.js';
 
 const toasts = new Map();
 let next = 0;
@@ -29,8 +30,9 @@ export function toast(person, text, { actions = [], seconds = 6, key = `t${next+
 }
 
 export function getAttention(person, text) {
+  chime('notice');
   if (document.hasFocus()) return;
   window.desktop.attention();
-  const n = new Notification(person.name || 'VOID', { body: text, silent: false });
+  const n = new Notification(person.name || 'VOID', { body: text, silent: true });
   n.onclick = () => window.desktop.showWindow();
 }
