@@ -29,9 +29,13 @@ function measure() {
   [canvas.width, canvas.height] = [width * k, height * k];
   Object.assign(floor, { y: height, w: width, snow: null });
 }
+// With the light around the screens on, the bars beside a picture can't be seen:
+// things land on the picture itself, not on the empty part of its tile.
+const edges = (el) => ((el.matches('.ambient > .tile') && el.querySelector(':scope > video:not([hidden])')) || el).getBoundingClientRect();
 function place(el, t) {
-  const r = el.getBoundingClientRect(), area = t.area?.getBoundingClientRect();
+  const r = edges(el), area = t.area?.getBoundingClientRect();
   Object.assign(t, { x: r.left - left, y: r.top - top, w: r.width, h: r.height });
+  if (t.snow && t.snow.length !== Math.max(1, Math.ceil(t.w / CELL))) t.snow = null; // another size
   // Scrolled away, or with its upper edge out of sight.
   t.off = !r.width || t.y > height || t.y + t.h < 0 || (area && (r.top < area.top - 1 || r.top > area.bottom));
 }
@@ -254,4 +258,4 @@ whenPrefsChange((key) => { if (key !== 'falling') return; reset(); stop(); start
 start();
 
 // For the tests.
-export const falling = () => ({ running: !!asked, bits: bits.length, bounced: bits.filter((b) => b.bounces).length, running_down: bits.filter((b) => b.on).length, splashes: bits.filter((b) => b.small).length, rings: rings.length, piles: [...things.values()].filter((t) => t.snow).map((t) => Math.max(...t.snow)), floor: floor.snow ? Math.max(...floor.snow) : 0, things: things.size });
+export const falling = () => ({ running: !!asked, bits: bits.length, bounced: bits.filter((b) => b.bounces).length, running_down: bits.filter((b) => b.on).length, splashes: bits.filter((b) => b.small).length, rings: rings.length, piles: [...things.values()].filter((t) => t.snow).map((t) => Math.max(...t.snow)), floor: floor.snow ? Math.max(...floor.snow) : 0, things: things.size, places: [...things.values()].map(({ x, y, w, h }) => ({ x: x + left, y: y + top, w, h })) });

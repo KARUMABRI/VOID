@@ -51,6 +51,9 @@ function draw() {
   ctx.globalAlpha = 1;
 }
 
+// Each screen takes the shape of its picture, so the round corners are the picture's own.
+for (const event of ['loadedmetadata', 'resize']) document.addEventListener(event, ({ target: v }) => { if (v.matches?.('.tile > video') && v.videoWidth) v.style.setProperty('--shape', v.videoWidth / v.videoHeight); }, true);
+
 let timer = null;
 function decide() {
   const on = prefs.ambient && state.view === 'room' && !!state.room && !document.hidden && !document.fullscreenElement && !!stage.querySelector('.tile');

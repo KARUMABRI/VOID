@@ -45,6 +45,20 @@ scenario('transmissão', async ({ step, open }) => {
     await b.ev("T.setPref('ambient', true)"); await b.until(`T.isLit() && ${lit} > .3`);
     return `${Math.round(await b.ev(lit) * 100)}% do fundo aceso`;
   });
+  await step('a água bate na imagem, e não nas faixas vazias ao lado dela', async () => {
+    await b.ev("window.realFocus = document.hasFocus, document.hasFocus = () => true, T.setPref('falling', 'water')");
+    for (const [w, h] of [[1300, 620], [900, 900]]) {
+      await b.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(600); await b.ev("dispatchEvent(new Event('focus'))"); await sleep(900);
+      const r = JSON.parse(await b.ev("(() => { const t = document.querySelector('.tile').getBoundingClientRect(), v = document.querySelector('.tile video'), k = Math.min(t.width / v.videoWidth, t.height / v.videoHeight), w = v.videoWidth * k, h = v.videoHeight * k; return JSON.stringify({ want: [t.x + (t.width - w) / 2, t.y + (t.height - h) / 2, w, h], got: T.falling().places.map((p) => [p.x, p.y, p.w, p.h]), tile: [t.width, t.height], round: getComputedStyle(v).borderRadius, drawn: (({ x, y, width, height }) => [x, y, width, height])(v.getBoundingClientRect()) }); })()"));
+      assert(r.round === '18px' && r.drawn.every((n, i) => Math.abs(n - r.want[i]) < 1.5), `the corners are not round: ${JSON.stringify(r)}`);
+      assert(r.got.some((p) => p.every((n, i) => Math.abs(n - r.want[i]) < 1.5)) && (r.want[2] < r.tile[0] - 20 || r.want[3] < r.tile[1] - 20), JSON.stringify(r));
+      await sleep(1500); await b.shot(`water-${w}`);
+    }
+    await b.cdp('Emulation.clearDeviceMetricsOverride');
+    const busy = await b.ev("(async () => { let n = 0; for (let i = 0; i < 40; i++) { if (document.activeViewTransition || document.documentElement.getAnimations({ subtree: true }).some((x) => x.effect?.pseudoElement?.includes('view-transition') || x.effect?.target?.matches?.('.tile, .tile video'))) n++; await new Promise((r) => setTimeout(r, 100)); } return n; })()");
+    await b.ev("T.setPref('falling', 'off'), document.hasFocus = realFocus, 0");
+    assert(busy === 0, `the picture is being blended ${busy} times in 40`);
+  });
   await step('som estéreo e vídeo pela placa', async () => {
     const r = JSON.parse(await a.ev(`(async () => { const r = [...(await ${friend}.out.pc.getStats()).values()]; const v = r.find((s) => s.type === 'outbound-rtp' && s.kind === 'video'); return JSON.stringify([v.encoderImplementation, r.some((s) => s.sdpFmtpLine?.includes('stereo=1'))]); })()`));
     assert(r[1], 'audio is not stereo');
