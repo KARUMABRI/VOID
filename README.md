@@ -47,11 +47,11 @@ npm version 2.3.1 -m "VOID %s"
 git push --follow-tags
 ```
 
-O GitHub monta o instalador, faz uma busca real de GIFs, testa a instalação por cima da versão anterior e publica. Quem tem o VOID recebe a versão nova em até dez minutos com o app aberto, com um som e um sinal verde no botão de atualizar e no ícone da barra de tarefas, e ela entra quando o app fecha. O botão no topo do app procura na hora.
+O GitHub monta o instalador, faz uma busca real de GIFs (se houver a chave), testa a instalação por cima da versão anterior e publica. Quem tem o VOID recebe a versão nova em até dez minutos com o app aberto, com um som e um sinal verde no botão de atualizar e no ícone da barra de tarefas, e ela entra quando o app fecha. O botão no topo do app procura na hora.
 
 ### Busca de GIFs
 
-Usa a KLIPY, que pede uma chave gratuita: crie uma conta em [partner.klipy.com](https://partner.klipy.com), abra **API Keys** e crie uma plataforma. Salve a chave sozinha em um arquivo `gifs.key` nesta pasta (o Git o ignora) e, para as versões publicadas, no segredo `KLIPY_KEY` do repositório. Sem o segredo, a publicação para. A chave vai dentro do instalador. Sem ela, o app rodado daqui abre direto a escolha de arquivos do PC. Quem vê um GIF escolhido na busca o carrega direto da KLIPY.
+Usa a KLIPY, que pede uma chave gratuita: crie uma conta em [partner.klipy.com](https://partner.klipy.com), abra **API Keys** e crie uma plataforma. Salve a chave sozinha em um arquivo `gifs.key` nesta pasta (o Git o ignora) e, para as versões publicadas, no segredo `KLIPY_KEY` do repositório. A chave vai dentro do instalador. Sem ela, o app abre direto a escolha de arquivos do PC. Quem vê um GIF escolhido na busca o carrega direto da KLIPY.
 
 ## Onde está cada coisa
 
