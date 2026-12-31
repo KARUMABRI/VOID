@@ -1,0 +1,90 @@
+const { scenario, createRoom, joinRoom, sleep, assert } = require('./harness');
+
+const friend = '[...T.members.values()][0]';
+const share = async (app) => {
+  await app.click('#share');
+  await app.until("document.querySelector('#sources button')");
+  await app.click('#sources button');
+  await app.click('#start');
+  await app.until('T.state.share');
+};
+const playing = "document.querySelector('.tile:not(.preview) video')?.videoWidth > 0";
+const frames = `(async () => { for (const s of (await ${friend}.in.pc.getStats()).values()) if (s.type === 'inbound-rtp' && s.kind === 'video') return s.framesDecoded; })()`;
+const audioSamples = `(async () => { for (const s of (await ${friend}.in.pc.getStats()).values()) if (s.type === 'inbound-rtp' && s.kind === 'audio') return s.totalSamplesReceived; })()`;
+// Something always moving, so there are always new frames to count.
+const animate = "(() => { const d = document.body.appendChild(document.createElement('div')); d.style.cssText = 'position:fixed;z-index:99;left:0;bottom:0;width:60px;height:8px;background:red'; d.animate([{ transform: 'none' }, { transform: 'translateX(600px)' }], { duration: 1500, iterations: Infinity }); })()";
+
+scenario('transmissão', async ({ step, open }) => {
+  const [a, b] = await Promise.all([open('A', 9401), open('B', 9402)]);
+  await a.shot('home');
+  await step('entrar na sala', async () => { await joinRoom(b, 'Beto', await createRoom(a, 'Ana')); await a.until('T.members.size === 1'); });
+  await a.ev(animate); await b.ev(animate);
+
+  await step('compartilhar com prévia grande e sem som', async () => {
+    await share(a);
+    await a.until("$('stage').querySelector('.preview video')?.videoWidth > 0");
+    assert(await a.ev("document.querySelector('.preview video').muted"), 'preview must be muted');
+  });
+  await step('assistir', async () => {
+    await b.until("document.querySelector('.tile .invite .primary')");
+    await b.click('.tile .invite .primary');
+    const ms = await b.until(playing);
+    await sleep(4500);
+    const s = JSON.parse(await b.ev(`JSON.stringify(${friend}.stats)`));
+    assert(s.height >= 700 && s.fps > 0, `bad stats ${JSON.stringify(s)}`);
+    assert(await b.ev(audioSamples) > 48000, 'no audio');
+    await b.shot('watching');
+    return `${ms} ms até a imagem, ${s.height}p ${s.fps} fps, ${s.grade}`;
+  });
+  await step('som estéreo e vídeo pela placa', async () => {
+    const r = JSON.parse(await a.ev(`(async () => { const r = [...(await ${friend}.out.pc.getStats()).values()]; const v = r.find((s) => s.type === 'outbound-rtp' && s.kind === 'video'); return JSON.stringify([v.encoderImplementation, r.some((s) => s.sdpFmtpLine?.includes('stereo=1'))]); })()`));
+    assert(r[1], 'audio is not stereo');
+    return r[0];
+  });
+  await step('consertar a conexão sem perder a imagem', async () => {
+    const same = await b.ev(`window.pcBefore = ${friend}.in.pc, ${friend}.in.pc.remoteDescription.sdp.match(/ice-ufrag:(\\S+)/)[1]`);
+    await a.ev(`${friend}.out.offer(true)`);
+    await b.until(`${friend}.in.pc.remoteDescription.sdp.match(/ice-ufrag:(\\S+)/)[1] !== ${JSON.stringify(same)}`);
+    await sleep(1500);
+    const before = await b.ev(frames);
+    await sleep(1500);
+    assert(await b.ev(`${friend}.in.pc === window.pcBefore && ${friend}.in.connected`), 'link was replaced');
+    assert(await b.ev(frames) > before, 'picture stopped');
+  });
+  await step('imagem perdida volta sozinha', async () => {
+    await a.ev(`${friend}.out.pc.close()`);
+    await b.until(`${friend}.in?.pc !== window.pcBefore && ${friend}.in?.connected`, 60000);
+    return `${await b.until(playing)} ms`;
+  });
+  await step('sala perdida volta sozinha e continua assistindo', async () => {
+    await b.ev(`window.old = ${friend}, old.conn.peerConnection.close(), old.spare?.peerConnection.close(), old.conn.close()`);
+    const ms = await b.until(`${friend} && ${friend} !== window.old && ${friend}.in?.connected`, 60000);
+    await b.until(playing);
+    return `${(ms / 1000).toFixed(1)} s`;
+  });
+  await step('os dois ao mesmo tempo, prévia vira miniatura', async () => {
+    await share(b);
+    await a.until("document.querySelector('.tile .invite .primary')");
+    await a.click('.tile .invite .primary');
+    await a.until(playing);
+    await a.until("$('mini').querySelector('.preview video')?.paused === false");
+    await sleep(700);
+    await a.shot('two-way');
+  });
+  await step('parar com a janela do outro minimizada', async () => {
+    b.show('minimized');
+    await sleep(800);
+    await a.click('#share');
+    const ms = await b.until("!document.querySelector('.tile:not(.preview)')", 8000);
+    b.show('normal');
+    return `${ms} ms`;
+  });
+  await step('sair e voltar', async () => {
+    await a.click('#leave');
+    await b.until('T.members.size === 0');
+    await a.until("!$('home').hidden");
+    await a.click('#enter');
+    await a.until(`T.members.size && ${friend}.live !== null`);
+  });
+  await step('queda repentina percebida', async () => { a.kill(); return `${((await b.until('T.members.size === 0', 40000)) / 1000).toFixed(1)} s`; });
+});

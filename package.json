@@ -1,0 +1,61 @@
+{
+  "name": "telinha",
+  "productName": "VOID",
+  "version": "2.1.1",
+  "description": "Compartilhamento direto de tela e som entre amigos",
+  "author": "VOID",
+  "private": true,
+  "main": "src/main/main.js",
+  "scripts": {
+    "native": "C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe /nologo /optimize /platform:x64 /out:bin\\audiocap.exe native\\audiocap.cs && C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe /nologo /optimize /platform:x64 /out:bin\\gamewatch.exe native\\gamewatch.cs",
+    "start": "electron .",
+    "test": "node test/run.js",
+    "dist": "npm run native && electron-builder --win"
+  },
+  "build": {
+    "appId": "app.telinha.desktop",
+    "files": [
+      "src/**",
+      "node_modules/peerjs/dist/peerjs.min.js",
+      "!node_modules/**/*.map"
+    ],
+    "extraResources": [
+      {
+        "from": "bin/audiocap.exe",
+        "to": "audiocap.exe"
+      },
+      {
+        "from": "bin/gamewatch.exe",
+        "to": "gamewatch.exe"
+      }
+    ],
+    "electronLanguages": [
+      "pt-BR",
+      "en-US"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "VOID-Instalador.exe"
+    },
+    "publish": null
+  },
+  "dependencies": {
+    "peerjs": "1.5.5"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0"
+  }
+}

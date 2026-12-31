@@ -1,0 +1,117 @@
+/* My profile, and applying the ones friends send. Profiles live on each PC and
+   travel straight to the people we are connected to. */
+import { changed } from '../state.js';
+import { handle, broadcast, DEFAULT_COLOR } from './contact.js';
+import { identity } from './identity.js';
+
+export const IMAGES = { avatar: { w: 256, h: 256 }, banner: { w: 1020, h: 340 } };
+const PROTOCOL = 2;
+const PART = 12000; // characters per message; the data channel refuses 16 KB or more
+const MAX_PARTS = 40;
+
+export const cleanName = (n) => String(n ?? '').trim().slice(0, 24) || 'Amigo';
+export const cleanColor = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : DEFAULT_COLOR);
+
+export const profile = { name: '', bio: '', color: DEFAULT_COLOR, avatar: null, banner: null, showGame: true };
+try { Object.assign(profile, JSON.parse(localStorage.profile || '{}')); } catch { /* start fresh */ }
+profile.name ||= localStorage.name || '';
+profile.game = null;
+if (profile.color === '#ffc247') profile.color = DEFAULT_COLOR; // the default before 2.1
+
+export function saveProfile() {
+  const { game, ...saved } = profile;
+  try { localStorage.profile = JSON.stringify(saved); return true; } catch { return false; }
+}
+
+export const shownGame = (p) => (p === profile && !p.showGame ? null : p.game);
+
+/* ---------- sending ---------- */
+
+export const textPart = () => ({ t: 'profile', v: PROTOCOL, files: true, code: identity.code, name: profile.name, bio: profile.bio, color: profile.color });
+export function gamePart() {
+  const g = shownGame(profile);
+  return { t: 'game', name: g?.name ?? null, ms: g ? Date.now() - g.since : 0 }; // elapsed: clocks differ between PCs
+}
+export function imageParts(kind) {
+  const data = profile[kind] || '';
+  const n = Math.ceil(data.length / PART);
+  if (!n) return [{ t: 'img', kind, i: 0, n: 0, d: '' }];
+  return Array.from({ length: n }, (_, i) => ({ t: 'img', kind, i, n, d: data.slice(i * PART, (i + 1) * PART) }));
+}
+export const wholeProfile = () => [textPart(), gamePart(), ...imageParts('avatar'), ...imageParts('banner')];
+
+// Saves, tells everyone, redraws. False when this PC could not store it.
+export function publish(...parts) {
+  const saved = saveProfile();
+  broadcast(...parts);
+  changed();
+  return saved;
+}
+
+export function setName(name) {
+  if (!name || name === profile.name) return;
+  profile.name = name;
+  publish(textPart());
+}
+
+export async function setImage(kind, file) {
+  if (!file) profile[kind] = null;
+  else {
+    const { w, h } = IMAGES[kind];
+    const bitmap = await createImageBitmap(file);
+    const k = Math.max(w / bitmap.width, h / bitmap.height); // fill, cropping from the centre
+    const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bitmap, (w - bitmap.width * k) / 2, (h - bitmap.height * k) / 2, bitmap.width * k, bitmap.height * k);
+    bitmap.close();
+    for (const quality of [0.88, 0.7, 0.5, 0.3]) {
+      profile[kind] = canvas.toDataURL('image/webp', quality);
+      if (profile[kind].length <= PART * MAX_PARTS) break;
+    }
+  }
+  return publish(...imageParts(kind));
+}
+
+/* ---------- receiving: all of it comes from another PC, so check it ---------- */
+
+const onUpdate = [];
+export const whenProfileArrives = (fn) => onUpdate.push(fn);
+const updated = (c) => { onUpdate.forEach((fn) => fn(c)); changed(); };
+
+handle('profile', (c, m) => {
+  c.name = cleanName(m.name);
+  c.bio = String(m.bio ?? '').slice(0, 160);
+  c.color = cleanColor(m.color);
+  c.files = m.files === true;
+  c.version = Number.isInteger(m.v) ? m.v : 1;
+  if (c.scope === 'room') c.code = /^[a-z2-9]{4}(-[a-z2-9]{4}){3}$/.test(m.code) ? m.code : null;
+  updated(c);
+});
+
+handle('game', (c, m) => {
+  const ms = Number.isFinite(m.ms) ? Math.max(0, m.ms) : 0;
+  c.game = m.name ? { name: String(m.name).slice(0, 80), since: Date.now() - ms } : null;
+  updated(c);
+});
+
+handle('img', (c, m) => {
+  if (!Object.hasOwn(IMAGES, m.kind)) return;
+  if (m.n === 0) { c[m.kind] = null; updated(c); return; }
+  if (!Number.isInteger(m.n) || m.n < 0 || m.n > MAX_PARTS || typeof m.d !== 'string' || m.d.length > PART) return;
+  c.parts ??= {};
+  if (m.i === 0) c.parts[m.kind] = [];
+  const parts = c.parts[m.kind];
+  if (!parts || m.i !== parts.length) return;
+  parts.push(m.d);
+  if (parts.length < m.n) return;
+  delete c.parts[m.kind];
+  const data = parts.join('');
+  if (/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+=*$/.test(data)) { c[m.kind] = data; updated(c); }
+});
+
+window.desktop.onGame((game) => {
+  profile.game = game;
+  broadcast(gamePart());
+  changed();
+});

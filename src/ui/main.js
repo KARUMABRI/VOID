@@ -1,0 +1,12 @@
+// Starts everything: each view hooks itself up when imported.
+import { changed } from './state.js';
+import { start } from './net/friends.js';
+import './views/shell.js';
+import './views/home.js';
+import './views/room.js';
+import './views/friends.js';
+import './views/profile.js';
+import './views/transfers.js';
+
+changed();
+start();

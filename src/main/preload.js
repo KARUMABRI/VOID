@@ -1,0 +1,23 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('desktop', {
+  sources: () => ipcRenderer.invoke('sources'),
+  choose: (id) => ipcRenderer.invoke('choose', id),
+  startAudio: (mode, id) => ipcRenderer.invoke('audio-start', mode, id),
+  stopAudio: () => ipcRenderer.invoke('audio-stop'),
+  sharing: (on) => ipcRenderer.invoke('sharing', on),
+  copy: (text) => ipcRenderer.invoke('copy', text),
+  onGame: (fn) => {
+    ipcRenderer.on('game', (_e, game) => fn(game));
+    ipcRenderer.invoke('game').then(fn);
+  },
+  showWindow: () => ipcRenderer.invoke('show-window'),
+  attention: () => ipcRenderer.invoke('attention'),
+  fileOpen: (id, name, size) => ipcRenderer.invoke('file-open', id, name, size),
+  fileWrite: (id, bytes) => ipcRenderer.invoke('file-write', id, bytes),
+  fileFinish: (id) => ipcRenderer.invoke('file-finish', id),
+  fileDiscard: (id) => ipcRenderer.invoke('file-discard', id),
+  fileShow: (id) => ipcRenderer.invoke('file-show', id),
+  onPcm: (fn) => ipcRenderer.on('pcm', (_e, bytes) => fn(bytes)),
+  onAudioFailed: (fn) => ipcRenderer.on('audio-failed', () => fn()),
+});

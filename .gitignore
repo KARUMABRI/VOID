@@ -1,0 +1,5 @@
+# Baixado ou gerado: npm install, npm run native e npm run dist recriam tudo
+node_modules/
+dist/
+bin/
+*.exe

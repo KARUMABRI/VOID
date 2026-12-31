@@ -1,0 +1,62 @@
+// The frame around every page: tabs, friends who are online, and me.
+import { $, el, memo, icon } from '../util.js';
+import { state, changed, onRender } from '../state.js';
+import { morph, syncList } from '../motion.js';
+import { profile } from '../net/profile.js';
+import { online } from '../net/contact.js';
+import { requests } from '../net/friends.js';
+import { looks, summary } from './person.js';
+import { openPerson } from './dialog.js';
+
+const VIEWS = ['room', 'friends', 'profile'];
+
+function showView() {
+  VIEWS.forEach((v, i) => {
+    $(`view-${v}`).hidden = v !== state.view;
+    const button = document.querySelector(`[data-view=${v}]`);
+    if (v === state.view) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
+    if (v === state.view && v !== 'profile') $('tabs').style.setProperty('--tab', i);
+  });
+  $('tabs').style.setProperty('--tab-on', state.view === 'profile' ? 0 : 1);
+}
+
+export function go(view) {
+  if (view === state.view) return;
+  state.view = view;
+  changed();
+  morph(showView, 'turning');
+}
+
+export function copyButton(button, iconBox, text) {
+  let timer;
+  iconBox.replaceChildren(icon('copy'));
+  button.onclick = async () => {
+    await window.desktop.copy(text());
+    const swap = (name) => {
+      iconBox.replaceChildren(icon(name));
+      iconBox.animate([{ transform: 'scale(.4)', opacity: 0 }, {}], { duration: 260, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+    };
+    swap('check');
+    clearTimeout(timer);
+    timer = setTimeout(() => swap('copy'), 1500);
+  };
+}
+
+for (const button of document.querySelectorAll('[data-view]')) button.onclick = () => go(button.dataset.view);
+for (const button of document.querySelectorAll('[data-close]')) button.onclick = () => button.closest('dialog').close();
+for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListener('mousedown', (e) => { if (e.target === dialog) dialog.close(); });
+
+onRender(() => {
+  memo($('rail-me'), looks(profile), () => summary(profile));
+  $('request-count').hidden = !requests.size;
+  $('request-count').textContent = requests.size;
+  syncList($('rail-friends'), [...online.values()], (c) => c.key,
+    (c) => el('button', { className: 'chip', onclick: () => openPerson(c.key) }),
+    (node, c) => { node.title = c.game ? `${c.name}, jogando ${c.game.name}` : c.name; node.ariaLabel = node.title; memo(node, looks(c), () => summary(c)); });
+  $('rail-title').hidden = !online.size;
+});
+showView();
+
+// The sidebar can shrink to icons, and remembers it.
+document.body.classList.toggle('slim', localStorage.slim === '1');
+$('toggle-side').onclick = () => { localStorage.slim = document.body.classList.toggle('slim') ? '1' : '0'; };
