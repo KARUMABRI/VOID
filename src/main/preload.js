@@ -19,5 +19,12 @@ contextBridge.exposeInMainWorld('desktop', {
   fileDiscard: (id) => ipcRenderer.invoke('file-discard', id),
   fileShow: (id) => ipcRenderer.invoke('file-show', id),
   onPcm: (fn) => ipcRenderer.on('pcm', (_e, bytes) => fn(bytes)),
+  busy: (on) => ipcRenderer.invoke('busy', on),
+  version: () => ipcRenderer.invoke('version'),
+  installUpdate: () => ipcRenderer.invoke('update-install'),
+  onUpdate: (fn) => {
+    ipcRenderer.on('update', (_e, version) => fn(version));
+    ipcRenderer.invoke('update').then((version) => { if (version) fn(version); });
+  },
   onAudioFailed: (fn) => ipcRenderer.on('audio-failed', () => fn()),
 });

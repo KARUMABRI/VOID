@@ -39,7 +39,7 @@ function show(window) {
 }
 
 function handleWindowRequests(window) {
-  let blocker = null;
+  let blocker = null, busy = false;
   ipcMain.handle('copy', (_e, text) => clipboard.writeText(String(text)));
   ipcMain.handle('attention', () => { if (!window.isFocused()) window.flashFrame(true); });
   ipcMain.handle('show-window', () => show(window));
@@ -47,6 +47,8 @@ function handleWindowRequests(window) {
     if (on && blocker === null) blocker = powerSaveBlocker.start('prevent-display-sleep');
     if (!on && blocker !== null) { powerSaveBlocker.stop(blocker); blocker = null; }
   });
+  ipcMain.handle('busy', (_e, on) => { busy = !!on; });
+  return { isBusy: () => busy };
 }
 
 // One copy per user: opening it again brings the first one forward.
@@ -56,11 +58,12 @@ else app.whenReady().then(() => {
   const toWindow = (channel, data) => { if (!window.isDestroyed()) window.webContents.send(channel, data); };
   const context = { window, toWindow, tool };
 
-  handleWindowRequests(window);
+  const { isBusy } = handleWindowRequests(window);
   require('./capture')(context);
   require('./files')(context);
   const audio = require('./audio')(context);
   require('./games')(context);
+  require('./updates')({ ...context, isBusy });
 
   app.on('second-instance', () => show(window));
   app.on('window-all-closed', () => { audio.stop(); app.quit(); });

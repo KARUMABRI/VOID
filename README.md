@@ -6,6 +6,13 @@ App para Windows que mostra a tela e o som do PC para os amigos, com conexão di
 - Lista de amigos, com quem está online e o que está jogando
 - Perfil com foto, banner, cor e recado
 - Envio de arquivos direto para um amigo
+- Atualização automática
+
+## Baixar
+
+**[Baixar o VOID para Windows](https://github.com/KARUMABRI/VOID/releases/latest/download/VOID-Instalador.exe)**
+
+Abra o arquivo e pronto. Como o instalador não tem assinatura paga, o Windows pode mostrar um aviso azul: clique em **Mais informações** e em **Executar assim mesmo**. Depois disso o app se atualiza sozinho.
 
 ## Rodar e gerar o instalador
 
@@ -18,6 +25,17 @@ npm start        # abre o app
 npm test         # abre várias cópias do app e testa tudo
 npm run dist     # gera dist\VOID-Instalador.exe
 ```
+
+## Publicar uma versão nova
+
+Troque o número em `package.json`, faça o commit e mande uma tag com o mesmo número:
+
+```powershell
+npm version 2.3.1 -m "VOID %s"
+git push --follow-tags
+```
+
+O GitHub monta o instalador, testa a instalação por cima da versão anterior e publica. Quem tem o VOID recebe a versão nova em até meia hora com o app aberto, e ela entra quando o app fecha.
 
 ## Onde está cada coisa
 

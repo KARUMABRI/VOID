@@ -219,7 +219,8 @@ input.switch:checked:active::before { translate: 14px 0; }
 #p-color { width: 46px; height: 30px; padding: 3px; border-radius: 999px; cursor: pointer; background: var(--fill); }
 #p-color::-webkit-color-swatch { border: 0; border-radius: 999px; }
 #p-color::-webkit-color-swatch-wrapper { padding: 0; }
-#p-status { padding-left: 18px; min-height: 21px; }
+#p-status, #version { padding-left: 18px; min-height: 21px; }
+#version { font-size: 12.5px; }
 @media (max-width: 940px) { #profile-body { grid-template-columns: minmax(0, 420px); } }
 
 /* ---------- files and notices ---------- */

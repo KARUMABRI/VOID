@@ -1,7 +1,7 @@
 {
   "name": "telinha",
   "productName": "VOID",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Compartilhamento direto de tela e som entre amigos",
   "author": "VOID",
   "private": true,
@@ -49,13 +49,22 @@
       "perMachine": false,
       "artifactName": "VOID-Instalador.exe"
     },
-    "publish": null
+    "publish": {
+      "provider": "github",
+      "owner": "KARUMABRI",
+      "repo": "VOID"
+    }
   },
   "dependencies": {
+    "electron-updater": "6.8.11",
     "peerjs": "1.5.5"
   },
   "devDependencies": {
     "electron": "45.8.3",
     "electron-builder": "26.18.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KARUMABRI/VOID.git"
   }
 }

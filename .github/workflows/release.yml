@@ -1,0 +1,52 @@
+# Publica uma versão quando chega uma tag como v2.3.0. O VOID de todo mundo
+# procura aqui e se atualiza sozinho.
+name: Publicar versão
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  publicar:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      # Fixados pelo código exato: o que roda aqui chega ao PC de todo mundo.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - name: Conferir se a tag bate com o package.json
+        run: test "$TAG" = "v$(node -p "require('./package.json').version")"
+      - run: npm ci
+      - run: npm run native
+      - run: npx electron-builder --win --publish never
+      - name: Instalar por cima da versão anterior e abrir
+        shell: pwsh
+        run: |
+          $exe = "$env:LOCALAPPDATA\Programs\telinha\VOID.exe"
+          gh release download --pattern VOID-Instalador.exe --dir anterior 2>$null
+          if (Test-Path anterior\VOID-Instalador.exe) {
+            Start-Process anterior\VOID-Instalador.exe /S -Wait
+            "Anterior: $((Get-Item $exe).VersionInfo.ProductVersion)"
+          } else { 'Ainda não há versão anterior.' }
+          Start-Process dist\VOID-Instalador.exe '--updated', '/S' -Wait
+          $version = (Get-Item $exe).VersionInfo.ProductVersion
+          "Instalada: $version"
+          if ("v$version" -notlike "$env:TAG*") { throw 'O instalador não trocou a versão.' }
+          $app = Start-Process $exe -PassThru
+          Start-Sleep 10
+          if ($app.HasExited) { throw 'O app fechou sozinho.' }
+          Stop-Process -Name VOID -Force
+          exit 0
+      - name: Publicar
+        run: |
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          gh release create "$TAG" --verify-tag --title "VOID ${TAG#v}" --notes "$(git tag -l --format='%(contents:body)' "$TAG")" \
+            dist/VOID-Instalador.exe dist/VOID-Instalador.exe.blockmap dist/latest.yml

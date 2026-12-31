@@ -39,7 +39,7 @@ export async function chime(name) {
 
 /* ---------- the room ---------- */
 
-const SETTLE = 2000; // the people already there show up right after I enter
+const SETTLE = 6000; // after I enter, the people already there show up one by one
 const HICCUP = 1000; // a line that drops and returns is not someone leaving
 let room = null, since = 0;
 onRender(() => {
@@ -53,7 +53,7 @@ const leaving = new Map(); // name -> timer
 whenJoined((c) => {
   if (c.scope !== 'room') return;
   if (leaving.has(c.name)) { clearTimeout(leaving.get(c.name)); leaving.delete(c.name); return; }
-  if (Date.now() - since > SETTLE) chime('enter');
+  if (!state.room?.seat || Date.now() - since > SETTLE) chime('enter'); // seat 0 opened the room: anyone else is new
 });
 whenGone((c) => {
   if (c.scope !== 'room' || !state.room) return;

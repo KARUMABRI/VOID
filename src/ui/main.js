@@ -8,6 +8,7 @@ import './views/friends.js';
 import './views/profile.js';
 import './views/transfers.js';
 import './views/sounds.js';
+import './views/updates.js';
 
 changed();
 start();
