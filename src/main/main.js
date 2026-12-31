@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 
 require('./data-folder')(app);
+const guard = require('./guard'); // before the others
 
 const { store, declare } = require('./store');
 
@@ -103,6 +104,7 @@ function handleWindowRequests(window) {
 // One copy per user: opening it again brings the first one forward.
 if (!app.requestSingleInstanceLock()) app.quit();
 else app.whenReady().then(() => {
+  guard();
   const window = createWindow();
   const toWindow = (channel, ...data) => { if (!window.isDestroyed()) window.webContents.send(channel, ...data); };
   const context = { window, toWindow, tool };

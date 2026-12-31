@@ -7,7 +7,7 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const OUT = process.env.VOID_SHOTS || path.join(os.tmpdir(), 'void-test');
-const MODULES = ['net/attachments.js', 'state.js', 'prefs.js', 'entrances.js', 'net/clips.js', 'net/broker.js', 'net/contact.js', 'net/paths.js', 'net/report.js', 'net/health.js', 'net/pass.js', 'net/room.js', 'net/door.js', 'net/open-room.js', 'net/stream.js', 'net/files.js', 'net/speaker.js', 'net/voice.js', 'net/music.js', 'net/songs.js', 'net/youtube.js', 'net/lyrics.js', 'net/friends.js', 'net/group-data.js', 'net/groups.js', 'net/profile.js', 'net/identity.js', 'views/sounds.js', 'views/falling.js'];
+const MODULES = ['net/attachments.js', 'state.js', 'prefs.js', 'entrances.js', 'net/clips.js', 'net/broker.js', 'net/contact.js', 'net/paths.js', 'net/report.js', 'net/health.js', 'net/pass.js', 'net/proof.js', 'net/room.js', 'net/door.js', 'net/open-room.js', 'net/stream.js', 'net/files.js', 'net/speaker.js', 'net/voice.js', 'net/music.js', 'net/songs.js', 'net/youtube.js', 'net/lyrics.js', 'net/friends.js', 'net/group-data.js', 'net/groups.js', 'net/profile.js', 'net/identity.js', 'views/sounds.js', 'views/falling.js'];
 const PRETEND_MIC = '--use-fake-device-for-media-stream'; // never the real one
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const opened = [];
@@ -86,6 +86,17 @@ async function joinRoom(guest, guestName, code) {
   await guest.until('T.state.room && T.members.size');
 }
 
+// The main process, through Node's own inspector.
+async function inside(port) {
+  const [{ webSocketDebuggerUrl }] = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json());
+  const socket = new WebSocket(webSocketDebuggerUrl), waiting = new Map();
+  let id = 0;
+  await new Promise((r) => { socket.onopen = r; });
+  socket.onmessage = ({ data }) => { const m = JSON.parse(data); waiting.get(m.id)?.(m); };
+  const run = (code) => new Promise((r) => { waiting.set(++id, ({ result, error }) => r(error ? error.message : result.exceptionDetails?.exception?.description ?? result.result.value)); socket.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression: `(({ app, BrowserWindow, shell, ipcMain }) => { const window = BrowserWindow.getAllWindows()[0]; return ${code}; })(process.mainModule.require('electron'))`, returnByValue: true, includeCommandLineAPI: true } })); });
+  return Object.assign(run, { leave: () => socket.close() }); // while connected, Node would wait for it to quit
+}
+
 // Runs the steps, reports each, and always closes what was opened.
 async function scenario(title, run) {
   let ok = true;
@@ -103,4 +114,4 @@ async function scenario(title, run) {
 }
 const assert = (value, message) => { if (!value) throw new Error(message); };
 
-module.exports = { open, scenario, createRoom, joinRoom, sleep, assert };
+module.exports = { open, scenario, inside, createRoom, joinRoom, sleep, assert };

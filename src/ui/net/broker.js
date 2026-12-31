@@ -98,16 +98,23 @@ export function dial(peer, id, setup, { what, onBlocked = () => {}, onMissing = 
 }
 
 export function onIncoming(peer, setup, { what, onBlocked = () => {} }) {
-  peer.on('connection', (conn) => { waitFor(conn, `${what}, me chamaram`, { onBlocked: () => onBlocked(conn) }); setup(conn); });
+  peer.on('connection', (conn) => {
+    if (conn.serialization !== 'json') { conn.close(); return; } // never ours, and the others gather parts without limit
+    waitFor(conn, `${what}, me chamaram`, { onBlocked: () => onBlocked(conn) });
+    setup(conn);
+  });
 }
 
-// Messages are handled strictly one after the other.
+// Messages are handled strictly one after the other. Nobody honest is ever this far ahead.
+const BACKLOG = 500;
 export function wire(conn, { open, message, gone }) {
-  let line = Promise.resolve();
+  let line = Promise.resolve(), waiting = 0;
   if (conn.open) open(); else conn.on('open', open);
   conn.on('data', (m) => {
     if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
-    line = line.then(() => message(m)).catch((e) => console.warn('message', m.t, e));
+    if (waiting >= BACKLOG) { conn.close(); return; }
+    waiting++;
+    line = line.then(() => message(m)).catch((e) => console.warn('message', m.t, e)).then(() => { waiting--; });
   });
   let ended = false;
   const end = () => { if (!ended) { ended = true; gone(); } };

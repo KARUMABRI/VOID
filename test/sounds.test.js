@@ -19,6 +19,7 @@ const heard = async (app, expected) => {
 scenario('sons', async ({ step, open }) => {
   const [a, b] = await Promise.all([9431, 9432].map((port, i) => open('AB'[i], port, { voice: true, flags: ['--mute-audio'] })));
   await step('suaves e curtos', async () => {
+    assert(await a.ev("['p-call-sound', 'p-group-sound'].map((i) => $(i).value).join()") === 'suave,suave', 'nothing is chosen in the settings');
     const report = JSON.parse(await a.ev(`(async () => { const out = {}; for (const n of ['leave', 'notice', 'update', ...Object.keys(T.ENTRANCES).filter((id) => id !== 'nenhum')]) {
       const c = new OfflineAudioContext(1, 96000, 48000); T.schedule(c, T.SOUNDS[n] ?? T.notesOf(n), 0);
       const d = (await c.startRendering()).getChannelData(0); let peak = 0, end = 0, jump = 0;

@@ -8,7 +8,7 @@ const fs = require('fs');
 const http = require('http');
 const os = require('os');
 const path = require('path');
-const { scenario, createRoom, sleep, assert } = require('./harness');
+const { scenario, inside, createRoom, sleep, assert } = require('./harness');
 
 const CACHE = 'void-teste-bandeja', file = crypto.randomBytes(2e5), sha = crypto.createHash('sha512').update(file).digest('base64');
 http.createServer((req, res) => res.end(req.url.startsWith('/latest.yml') ? `version: 99.0.0\nfiles:\n  - url: novo.exe\n    sha512: ${sha}\n    size: ${file.length}\npath: novo.exe\nsha512: ${sha}\nreleaseDate: '2026-12-31T10:00:00.000Z'\n` : file)).listen(9452, '127.0.0.1');
@@ -16,16 +16,6 @@ const feed = path.join(os.tmpdir(), `${CACHE}.yml`);
 fs.writeFileSync(feed, `provider: generic\nurl: http://127.0.0.1:9452/\nupdaterCacheDirName: ${CACHE}\n`);
 process.on('exit', () => { fs.rmSync(feed, { force: true }); fs.rmSync(path.join(process.env.LOCALAPPDATA, CACHE), { recursive: true, force: true }); });
 
-// The main process, through Node's own inspector.
-async function inside(port) {
-  const [{ webSocketDebuggerUrl }] = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json());
-  const socket = new WebSocket(webSocketDebuggerUrl), waiting = new Map();
-  let id = 0;
-  await new Promise((r) => { socket.onopen = r; });
-  socket.onmessage = ({ data }) => { const m = JSON.parse(data); waiting.get(m.id)?.(m); };
-  const run = (code) => new Promise((r) => { waiting.set(++id, ({ result, error }) => r(error ? error.message : result.exceptionDetails?.exception?.description ?? result.result.value)); socket.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression: `(({ app, BrowserWindow }) => { const window = BrowserWindow.getAllWindows()[0]; return ${code}; })(process.mainModule.require('electron'))`, returnByValue: true, includeCommandLineAPI: true } })); });
-  return Object.assign(run, { leave: () => socket.close() }); // while connected, Node would wait for it to quit
-}
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const until = async (fn, ms = 15000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (await fn()) return; throw new Error(`waited too long for ${fn}`); };
 

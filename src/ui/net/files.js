@@ -1,7 +1,7 @@
 /* Files go over their own direct Link. Offer -> the friend accepts -> chunks,
    with the receiver confirming what it has written so a slow disk never piles
    data up in memory. */
-import { hex } from '../util.js';
+import { hex, cleanFileName } from '../util.js';
 import { changed } from '../state.js';
 import { Link } from './link.js';
 import { handle, whenGone } from './contact.js';
@@ -9,6 +9,7 @@ import { handle, whenGone } from './contact.js';
 const CHUNK = 64 * 1024;
 export const BLOCK = 1024 * 1024;       // read from and written to disk in these
 const IN_FLIGHT = 16 * BLOCK;    // sent but not yet confirmed
+const TOO_FAST = 4 * IN_FLIGHT;  // more than this waiting for the disk: they aren't listening to us
 const MAX_OFFERS = 20;           // waiting offers accepted from one friend
 const OPEN_WITHIN = 25000;
 const { desktop } = window;
@@ -101,7 +102,7 @@ async function receive(x, ask) {
     return;
   }
   if (x.state !== 'connecting') { desktop.fileDiscard(x.id); return; } // cancelled meanwhile
-  connect(x).pc.ondatachannel = ({ channel }) => receiveInto(x, channel);
+  connect(x).pc.ondatachannel = ({ channel }) => { if (x.state === 'connecting') receiveInto(x, channel); else channel.close(); }; // one is enough
   x.c.send(ask);
 }
 
@@ -154,7 +155,7 @@ function receiveInto(x, dc) {
     if (typeof data === 'string' && data.startsWith('sum ')) { tellSum?.(data.slice(4)); return; }
     if (x.state !== 'active' || !(data instanceof ArrayBuffer)) return;
     got += data.byteLength;
-    if (got > x.size) { fail(new Error('too much data')); return; }
+    if (got > x.size || got - x.bytes > TOO_FAST) { fail(new Error('too much data')); return; }
     held.push(new Uint8Array(data));
     heldBytes += data.byteLength;
     if (heldBytes >= BLOCK || got === x.size) writeHeld();
@@ -231,7 +232,7 @@ handle('file', (c, m) => {
   const waiting = [...transfers.values()].filter((x) => x.c === c && x.dir === 'in' && x.state === 'offer').length;
   if (typeof m.id !== 'string' || !/^[0-9a-f-]{36}$/.test(m.id) || transfers.has(m.id)) return;
   if (!Number.isSafeInteger(m.size) || m.size < 0 || waiting >= MAX_OFFERS) return;
-  const x = create(m.id, c, 'in', String(m.name ?? '').slice(0, 200) || 'arquivo', m.size);
+  const x = create(m.id, c, 'in', cleanFileName(m.name), m.size);
   x.checked = m.sum === true;
   offers.forEach((fn) => fn(x));
 }, ['room', 'friend']);

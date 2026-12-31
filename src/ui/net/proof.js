@@ -7,7 +7,12 @@ import { SESSION } from './contact.js';
 import { identity, codeOf, verify } from './identity.js';
 
 const PUB = /^[\w-]{43}\.[\w-]{43}$/;
-const fingerprint = (d) => /a=fingerprint:(\S+ \S+)/.exec(d.sdp)[1];
+const TIME = 20000; // to say who they are
+function fingerprint({ sdp }) { // one for the whole line, or someone in the middle could show us another's
+  const [print, ...others] = new Set([...sdp.matchAll(/^a=fingerprint:(\S+ \S+)/gm)].map(([, p]) => p));
+  if (!print || others.length) throw new Error('unclear line');
+  return print;
+}
 function lineOf(conn) {
   const { localDescription, remoteDescription } = conn.peerConnection;
   return [localDescription, remoteDescription].map(fingerprint).sort().join('|');
@@ -23,7 +28,7 @@ export const knows = async (conn, secret, code) => hex(await sha256(['void-knows
    gone(code): the line closed; the code is null if they never proved it. */
 export function prove(conn, { expected = null, proven, message, odd = () => {}, gone }) {
   const nonce = crypto.randomUUID();
-  let pub = null, code = null, session = null;
+  let pub = null, code = null, session = null, timer = null;
 
   async function handshake(m) {
     if (m.t === 'hi' && !pub && PUB.test(m.pub)) {
@@ -35,14 +40,18 @@ export function prove(conn, { expected = null, proven, message, odd = () => {}, 
       const valid = claimed !== identity.code && (!expected || expected === claimed)
         && await verify(pub, statement(conn, nonce, claimed), String(m.signature));
       if (!valid) { conn.close(); return; }
+      clearTimeout(timer);
       code = claimed;
       await proven(code, session);
     } else odd(m);
   }
 
   wire(conn, {
-    open: () => conn.send({ t: 'hi', pub: identity.pub, nonce, session: SESSION }),
+    open() {
+      timer = setTimeout(() => conn.close(), TIME);
+      conn.send({ t: 'hi', pub: identity.pub, nonce, session: SESSION });
+    },
     message: (m) => (code ? message(code, m) : handshake(m)),
-    gone: () => gone(code),
+    gone() { clearTimeout(timer); gone(code); },
   });
 }

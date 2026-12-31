@@ -1,7 +1,7 @@
 /* What a group is made of, how each piece is signed, and where it is kept. The
    owner signs the group itself; each person signs their own entry and what they
    write. So a copy can come from anyone, and nobody can change what isn't theirs. */
-import { bytesToCode, hex, sha256, sizeText } from '../util.js';
+import { bytesToCode, cleanFileName, hex, sha256, sizeText } from '../util.js';
 import { identity, codeOf, verify } from './identity.js';
 import { cleanSound } from '../entrances.js';
 import { cleanColor, cleanName } from './profile.js';
@@ -47,7 +47,6 @@ export async function signMe(id, { name, color, sounds }, was, { out = false, af
 const CLIP = '📎 ';
 export const lacksFile = (m) => !m.file && m.text.startsWith(CLIP); // or came through someone who dropped it
 export const isPhoto = (f) => !!f.w && f.size <= PICTURE_LARGEST;
-export const cleanFileName = (n) => String(n ?? '').replace(/[\u0000-\u001f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').slice(-120).trim() || 'arquivo';
 
 export async function signMessage(id, words, after, file = null) {
   const f = file && { ...file, name: cleanFileName(file.name) }, text = f ? `${CLIP}${f.name}, ${sizeText(f.size)}` : words;

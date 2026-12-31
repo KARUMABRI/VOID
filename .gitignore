@@ -6,3 +6,6 @@ bin/
 
 # Chave da busca de GIFs (KLIPY). No GitHub ela fica no segredo KLIPY_KEY
 gifs.key
+
+# Vídeo de apresentação
+*.mp4

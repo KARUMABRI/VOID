@@ -27,6 +27,10 @@ export function memo(node, deps, build) {
   node.replaceChildren(...[build()].flat());
 }
 
+// Without the characters nobody sees, which can make text read backwards: "fotogpj.exe" as "fotoexe.jpg".
+export const visible = (text) => String(text ?? '').replace(/[\u0000-\u001f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '');
+export const cleanFileName = (name) => visible(name).slice(-120).trim() || 'arquivo';
+
 const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'; // 31 characters, none easily confused
 export function randomCode(groups) {
   const pick = () => {

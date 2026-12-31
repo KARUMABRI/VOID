@@ -1,13 +1,14 @@
 /* What comes next, for music and for videos. The list lives on the PC of whoever
    is playing; the others ask, and may take back what they asked for. Only the
    id of a song or video travels, never an address. */
+import { visible } from '../util.js';
 import { changed, state } from '../state.js';
 import { prefs } from '../prefs.js';
 import { members, handle, whenJoined } from './contact.js';
 
 const MOST = 30, EACH = 8; // waiting, in all and from one person
 
-export const cleanTitle = (t, otherwise) => String(t ?? '').replace(/[\u0000-\u001f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 120) || otherwise;
+export const cleanTitle = (t, otherwise) => visible(t).trim().slice(0, 120) || otherwise;
 
 // The title behind a link, from the site's own public address for it. Null when there is no such thing.
 export async function titleAt(address, otherwise) {

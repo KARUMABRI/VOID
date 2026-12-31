@@ -18,6 +18,7 @@ const CODE = /^[a-z2-9]{4}(-[a-z2-9]{4}){3}$/;
 export const friends = new Map();  // code -> { code, status: 'friend' | 'asked', name, color, bio, avatar, lastSeen }
 export const requests = new Map(); // code -> { code, name, color }
 export const blocked = new Set();  // codes: they are there, but no direct line could be made
+const refused = new Set(); // until VOID closes, unless I ask them myself
 const strangers = new Map();       // code -> conn: verified, but not friends (yet)
 
 /* Groups bring in people who are not friends; groups.js fills this in.
@@ -48,6 +49,7 @@ export function ask(code, person = {}) {
   if (code === identity.code) return 'self';
   if (requests.has(code)) { acceptRequest(code); return 'ok'; }
   if (friends.has(code)) return 'already';
+  refused.delete(code);
   friends.set(code, { code, status: 'asked', name: person.name || '', color: person.color || DEFAULT_COLOR, bio: '', avatar: person.avatar || null, lastSeen: null });
   save();
   const conn = lineTo(code);
@@ -67,6 +69,7 @@ export function acceptRequest(code) {
 
 export function refuseRequest(code) {
   requests.delete(code);
+  refused.add(code);
   sayNotFriends(code, lineTo(code));
   changed();
 }
@@ -201,7 +204,8 @@ function friendMessage(code, conn, session, m) {
       conn.send({ t: 'accept', name: profile.name, color: profile.color });
       connected(code, conn);
       if (isNew) tell('accepted', online.get(code));
-    } else if (requests.size < MAX_REQUESTS || requests.has(code)) {
+    } else if (refused.has(code)) sayNotFriends(code, conn);
+    else if (requests.size < MAX_REQUESTS || requests.has(code)) {
       const r = { code, name: cleanName(m.name), color: cleanColor(m.color) };
       const isNew = !requests.has(code);
       requests.set(code, r);

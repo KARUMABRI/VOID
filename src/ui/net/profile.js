@@ -1,5 +1,6 @@
 /* My profile, and applying the ones friends send. Profiles live on each PC and
    travel straight to the people we are connected to. */
+import { visible } from '../util.js';
 import { changed } from '../state.js';
 import { handle, broadcast, DEFAULT_COLOR } from './contact.js';
 import { cleanSound } from '../entrances.js';
@@ -10,7 +11,7 @@ const PROTOCOL = 4; // 3: knows groups, 4: files in groups
 const PART = 12000; // characters per message; the data channel refuses 16 KB or more
 const MAX_PARTS = 40;
 
-export const cleanName = (n) => String(n ?? '').trim().slice(0, 24) || 'Amigo';
+export const cleanName = (n) => visible(n).trim().slice(0, 24) || 'Amigo';
 export const GROUPS_SINCE = 3;
 export const FILES_SINCE = 4;
 export const cleanColor = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : DEFAULT_COLOR);
@@ -30,7 +31,8 @@ profile.name ||= localStorage.name || '';
 profile.game = null;
 profile.style = cleanStyle(profile.style);
 profile.clips = cleanClips(profile.clips);
-profile.sounds = { call: cleanSound(profile.sounds?.call), group: cleanSound(profile.sounds?.group) }; // when I come in
+// When I come in. cleanSound lets 'undefined' through, and has to: up to 2.5.8 that is what people signed in their groups.
+profile.sounds = { call: cleanSound(profile.sounds?.call ?? 'suave'), group: cleanSound(profile.sounds?.group ?? 'suave') };
 ownClips(() => Object.values(profile.clips));
 if (profile.color === '#ffc247') profile.color = DEFAULT_COLOR; // the default before 2.1
 
@@ -125,7 +127,7 @@ handle('profile', (c, m) => {
 
 handle('game', (c, m) => {
   const ms = Number.isFinite(m.ms) ? Math.max(0, m.ms) : 0;
-  c.game = m.name ? { name: String(m.name).slice(0, 80), since: Date.now() - ms } : null;
+  c.game = m.name ? { name: visible(m.name).slice(0, 80), since: Date.now() - ms } : null;
   updated(c);
 });
 
