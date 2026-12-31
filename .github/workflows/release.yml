@@ -52,9 +52,13 @@ jobs:
             dist/VOID-Instalador.exe dist/VOID-Instalador.exe.blockmap dist/latest.yml
 
   # Faz o que acontece no PC de quem já tem o app: a versão anterior acha esta,
-  # baixa sozinha e a instala quando o app fecha.
+  # baixa sozinha e a instala, ao fechar o app ou pelo botão de atualizar.
   conferir:
     needs: publicar
+    strategy:
+      fail-fast: false
+      matrix:
+        como: [fechar, botao]
     runs-on: windows-latest
     timeout-minutes: 15
     permissions:
@@ -62,8 +66,13 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      COMO: ${{ matrix.como }}
       TAG: ${{ github.ref_name }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
       - name: Atualizar sozinho a partir da versão anterior
         shell: pwsh
         run: |
@@ -78,19 +87,32 @@ jobs:
           # Logo depois de publicar, o GitHub pode demorar um pouco para mostrar a versão nova.
           for ($try = 1; $try -le 5 -and -not (Test-Path $ready); $try++) {
             Stop-Process -Name VOID -Force -ErrorAction SilentlyContinue
-            Start-Process $exe
+            Start-Process $exe '--remote-debugging-port=9333'
             for ($i = 0; $i -lt 60 -and -not (Test-Path $ready); $i++) { Start-Sleep 1 }
           }
           if (-not (Test-Path $ready)) { throw 'O app não baixou a versão nova.' }
-          'Baixou sozinho. Fechando o app.'
-          Start-Sleep 5
-          Get-Process VOID | Where-Object MainWindowHandle -ne 0 | ForEach-Object { [void]$_.CloseMainWindow() }
+          'Baixou sozinho.'
+          if ($env:COMO -eq 'botao') {
+            node test/click-update.js 9333 60
+            if ($LASTEXITCODE) { throw 'Não consegui clicar no botão.' }
+          } else {
+            Start-Sleep 5
+            Get-Process VOID | Where-Object MainWindowHandle -ne 0 | ForEach-Object { [void]$_.CloseMainWindow() }
+            'Fechou o app.'
+          }
           for ($i = 0; $i -lt 90 -and "v$(Get-Installed)" -notlike "$env:TAG*"; $i++) { Start-Sleep 1 }
-          "Depois de fechar: $(Get-Installed)"
-          if ("v$(Get-Installed)" -notlike "$env:TAG*") { throw 'A versão não trocou ao fechar.' }
-          Start-Sleep 5
-          $app = Start-Process $exe -PassThru
-          Start-Sleep 10
-          if ($app.HasExited) { throw 'A versão nova não abriu.' }
+          "Depois ($env:COMO): $(Get-Installed)"
+          if ("v$(Get-Installed)" -notlike "$env:TAG*") { throw 'A versão não trocou.' }
+          if ($env:COMO -eq 'botao') {
+            for ($i = 0; $i -lt 60 -and -not (Get-Process VOID -ErrorAction SilentlyContinue); $i++) { Start-Sleep 1 }
+            if (-not (Get-Process VOID -ErrorAction SilentlyContinue)) { throw 'O app não abriu de novo sozinho.' }
+            'Abriu de novo sozinho.'
+          } else {
+            Start-Sleep 5
+            $app = Start-Process $exe -PassThru
+            Start-Sleep 10
+            if ($app.HasExited) { throw 'A versão nova não abriu.' }
+            'Abriu normalmente.'
+          }
           Stop-Process -Name VOID -Force
           exit 0
