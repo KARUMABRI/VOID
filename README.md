@@ -7,13 +7,15 @@ App para Windows que mostra a tela e o som do PC para os amigos, com conexão di
 - Grupos com chat, várias salas, foto e banner (parado, GIF ou vídeo curto), sem servidor: ficam guardados no PC de cada participante
 - Fotos e arquivos de até 500 MB no chat do grupo, de um PC para o outro, com limite de armazenamento opcional: perto dele, o app pergunta se pode apagar os mais antigos
 - Som de entrada à escolha de cada um, na call e nos grupos
-- Spotify na call: quem está na voz ouve o som do Spotify aberto no seu PC, com volume próprio
+- Spotify na call: quem está na voz ouve o som do Spotify aberto no seu PC, com volume próprio, e pode adicionar músicas para tocar a seguir
+- YouTube na call: todos veem e ouvem o mesmo vídeo no mesmo ponto, com fila
 - Lista de amigos, com quem está online e o que está jogando
 - Perfil com foto e banner (parados, GIF ou vídeo curto), cores, moldura e recado
 - Ajuste do tamanho e da posição de cada foto e banner, e busca de GIFs dentro do app pela [KLIPY](https://klipy.com)
 - Sala visível para os amigos, sem precisar de código (opcional)
 - Você aprova quem entra na sala, e pode criar convites com prazo e limite de pessoas
 - Cada PC prova quem é por uma chave própria, e dois amigos podem comparar um número para ter certeza
+- Animação de fundo opcional, com luz, água ou neve que reagem às mensagens e às bordas
 - Cor, fundo e tamanho do app à sua escolha, com controle da reprodução automática
 - Envio de arquivos direto para um amigo, conferidos por SHA-256 na chegada
 - Teste da conexão direta e pedido de caminho ao roteador (UPnP), que dá para desligar em Ajustes
@@ -65,6 +67,6 @@ Usa a KLIPY, que pede uma chave gratuita: crie uma conta em [partner.klipy.com](
 
 O app se chamava Telinha. O nome antigo continua na pasta de dados, no `appId` e nos endereços de rede de propósito: trocar faria todo mundo perder o perfil e os amigos.
 
-A função do Spotify só captura o som do programa, sem usar a conta nem a API dele. O VOID não tem ligação com o Spotify, e o uso segue os termos de cada conta.
+A função do Spotify só captura o som do programa e abre nele as músicas da fila, sem usar a conta nem a API dele. No YouTube, cada PC usa o player oficial e carrega o vídeo direto de lá, sem repassar o som. O nome de cada música ou vídeo da fila vem do endereço público do próprio site. O VOID não tem ligação com o Spotify, e o uso segue os termos de cada conta.
 
 A fonte Inter usa a licença SIL Open Font License, em `src/ui/fonts/LICENSE.txt`. A redução de ruído forte usa a rede [GTCRN](https://github.com/Xiaobin-Rong/gtcrn), pelo pacote [web-noise-suppressor](https://github.com/sapphi-red/web-noise-suppressor), os dois com licença MIT.

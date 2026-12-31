@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: void-file: https://static.klipy.com https://static1.klipy.com https://static2.klipy.com; media-src 'self' blob: mediastream: https://static.klipy.com https://static1.klipy.com https://static2.klipy.com; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://api.klipy.com; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: void-file: https://static.klipy.com https://static1.klipy.com https://static2.klipy.com; media-src 'self' blob: mediastream: https://static.klipy.com https://static1.klipy.com https://static2.klipy.com; frame-src https://www.youtube-nocookie.com; connect-src 'self' https://open.spotify.com/oembed https://www.youtube.com/oembed https://0.peerjs.com wss://0.peerjs.com https://api.klipy.com; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'">
 <title>VOID</title>
 <link rel="icon" href="logo.svg">
 <link rel="stylesheet" href="style.css">
@@ -25,6 +25,8 @@
   <symbol id="i-mixer" viewBox="0 0 24 24"><path d="M6 3.500v7m0 5v5M12 3.500v2m0 5v10M18 3.500v9m0 5v3"/><circle cx="6" cy="13" r="2.500"/><circle cx="12" cy="8" r="2.500"/><circle cx="18" cy="15" r="2.500"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5m0 0-6 6m6-6 6 6"/></symbol>
+  <symbol id="i-spotify" viewBox="0 0 24 24"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></symbol>
+  <symbol id="i-youtube" viewBox="0 0 24 24"><path fill="#f00" d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814z"/><path fill="#fff" d="M9.545 15.568V8.432L15.818 12z"/></symbol>
   <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 17.500V5.500l10-2v12"/><circle cx="6.500" cy="17.500" r="2.500"/><circle cx="16.500" cy="15.500" r="2.500"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.500v13l10.500-6.500z" fill="currentColor"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.500 6v12M15.500 6v12" stroke-width="3.200"/></symbol>
@@ -82,7 +84,15 @@
   <div id="m-controls"><button id="m-before" class="icon-button" title="Anterior" aria-label="Anterior"><svg class="icon"><use href="#i-before"/></svg></button><button id="m-toggle" class="icon-button primary"></button><button id="m-after" class="icon-button" title="Próxima" aria-label="Próxima"><svg class="icon"><use href="#i-next"/></svg></button></div>
   <div id="m-volume"></div>
   <button id="m-open">Abrir o Spotify</button>
+  <div id="m-queue"></div>
   <p id="m-who" class="hint"></p>
+</div>
+<div id="yt-menu" class="menu below" popover>
+  <div class="playing"><b id="yt-title"></b></div>
+  <div id="yt-controls" class="controls"><button id="yt-toggle" class="icon-button primary"></button><button id="yt-after" class="icon-button" title="Próximo" aria-label="Próximo"><svg class="icon"><use href="#i-next"/></svg></button></div>
+  <label id="yt-sound">Volume para você <span><input type="range" id="yt-volume" min="0" max="100" step="1"><span id="yt-percent"></span></span></label>
+  <div id="yt-queue"></div>
+  <p id="yt-who" class="hint"></p>
 </div>
 <div id="mic-menu" class="menu" popover>
   <h2>Microfone</h2>
@@ -95,6 +105,7 @@
   <button class="v-all">Mais ajustes de voz</button>
 </div>
 
+<canvas id="falling" aria-hidden="true" hidden></canvas>
 <div id="page">
   <header id="toolbar"><button id="toggle-side" class="icon-button" title="Mostrar ou recolher a barra lateral"><svg class="icon"><use href="#i-side"/></svg></button><button id="update"><svg class="icon"><use href="#i-update"/></svg><span id="update-label"></span></button></header>
   <main id="views">
@@ -128,7 +139,8 @@
           <div id="mini"></div>
           <span id="status" role="status"></span>
           <button id="v-join" title="Conversar por voz com quem está na sala">Entrar na voz</button>
-          <button id="music" hidden></button>
+          <button id="music" class="icon-button source" hidden><svg class="icon"><use href="#i-spotify"/></svg></button>
+          <button id="youtube" class="icon-button source" hidden><svg class="icon"><use href="#i-youtube"/></svg></button>
           <button id="send-file" title="Você também pode arrastar arquivos para cá">Enviar arquivo</button>
           <button class="primary" id="share">Compartilhar tela</button>
         </footer>
@@ -188,6 +200,7 @@
       </div><p id="s-autoplay-hint" class="hint"></p></div>
       <div class="group"><h2>Aparência</h2><div class="box">
         <div class="setting"><span>Fundo</span><div id="s-background" class="segments" role="radiogroup" aria-label="Fundo"></div></div>
+        <div class="setting"><span>Animação de fundo</span><div id="s-falling" class="segments" role="radiogroup" aria-label="Animação de fundo"></div></div>
         <div class="setting"><span>Tamanho</span><div id="s-size" class="segments" role="radiogroup" aria-label="Tamanho"></div></div>
         <label class="setting"><span>Desfoques</span><input type="checkbox" class="switch" id="s-blur"></label>
         <label class="setting"><span>Animações do app</span><input type="checkbox" class="switch" id="s-motion"></label>

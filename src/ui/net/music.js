@@ -1,6 +1,7 @@
 /* Spotify in the voice chat. Whoever turns it on sends only the sound of their
    Spotify, over a line of its own, to the others who are in the voice chat. */
 import { state, changed, onRender } from '../state.js';
+import { prefs, whenPrefsChange } from '../prefs.js';
 import { members, handle, whenJoined, whenGone } from './contact.js';
 import { openPcm } from './pcm.js';
 import { readVolume, keepVolume } from './volumes.js';
@@ -13,17 +14,24 @@ const CUSHION = 200;      // ms of buffer: nobody is waiting for an answer
 const AGAIN = 2000;
 
 export const NOTHING = { open: false, playing: false, title: '', artist: '' };
-const clean = (m) => ({ open: m.open !== false, playing: m.playing === true, title: String(m.title ?? '').slice(0, 120), artist: String(m.artist ?? '').slice(0, 120) });
+const clean = (m) => ({ open: m.open !== false, playing: m.playing === true, title: String(m.title ?? '').slice(0, 120), artist: String(m.artist ?? '').slice(0, 120), asks: m.asks === true });
+
+const listeners = [];
+export const whenMusicChanges = (fn) => listeners.push(fn); // mine: on, off, or another song
+const tell = () => listeners.forEach((fn) => fn());
 
 // Whose music is on: a contact, or null.
 export const dj = () => [...members.values()].find((c) => c.music) ?? null;
 
+const theirVideo = () => [...members.values()].find((c) => c.video); // see youtube.js
+
 /* ---------- my music ---------- */
 
-const mine = () => ({ t: 'music', on: !!state.music, ...(state.music?.now ?? NOTHING) });
+const mine = () => { const { open, playing, title, artist } = state.music?.now ?? NOTHING; return { t: 'music', on: !!state.music, open, playing, title, artist, asks: prefs.asks }; };
+whenPrefsChange((key) => { if (key === 'asks' && state.music) members.broadcast(mine()); });
 let starting = false;
 export async function startMusic() {
-  if (!state.voice || state.music || starting || dj()) return;
+  if (!state.voice || state.music || state.video || starting || dj() || theirVideo()) return;
   starting = true;
   try {
     const { voice } = state;
@@ -42,12 +50,15 @@ export function stopMusic() {
   window.desktop.stopMusic();
   for (const c of members.values()) stopSending(c);
   members.broadcast(mine());
+  tell();
   changed();
 }
 window.desktop.onMusic((now) => {
   if (!state.music) return;
-  state.music.now = clean(now);
-  members.broadcast(mine());
+  const before = JSON.stringify(mine());
+  state.music.now = { ...clean(now), ends: Number(now.ends) || 0 };
+  if (JSON.stringify(mine()) !== before) members.broadcast(mine());
+  tell();
   changed();
 });
 window.desktop.onAudioFailed((name) => { if (name === 'music') stopMusic(); });
@@ -111,4 +122,5 @@ whenVoiceChanges((what) => {
   stopMusic();
   members.forEach(stopHearing);
 });
+onRender(() => { if (state.music && state.room && state.room.seat > theirVideo()?.key) stopMusic(); });
 onRender(() => { for (const c of members.values()) if (c.musicSound && state.voice && c.musicSound.muted !== state.voice.deaf) c.musicSound.muted = state.voice.deaf; });

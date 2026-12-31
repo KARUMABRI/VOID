@@ -2,6 +2,7 @@
 // to be heard, with a title in Windows' media controls. Under 5 seconds, it
 // would count as an effect and get no controls.
 const { app, BrowserWindow } = require('electron');
+const fs = require('fs');
 
 const page = () => {
   const rate = 48000, n = rate * 8, wav = new DataView(new ArrayBuffer(44 + n * 4));
@@ -13,10 +14,11 @@ const page = () => {
   audio.loop = true;
   const titles = ['Primeira "faixa"', 'Segunda ação'];
   let at = 0;
-  const show = () => { navigator.mediaSession.metadata = new MediaMetadata({ title: titles[at % 2], artist: 'Banda de teste' }); };
-  navigator.mediaSession.setActionHandler('nexttrack', () => { at++; show(); });
-  navigator.mediaSession.setActionHandler('previoustrack', () => { at++; show(); });
+  const show = () => { navigator.mediaSession.metadata = new MediaMetadata({ title: titles[at], artist: 'Banda de teste' }); };
+  navigator.mediaSession.setActionHandler('nexttrack', () => { at = (at + 1) % 2; show(); });
+  navigator.mediaSession.setActionHandler('previoustrack', () => { at = (at + 1) % 2; show(); });
   audio.onplay = show;
+  window.open = (song) => { titles.push(song.slice(-4)); at = titles.length - 1; audio.currentTime = 0; show(); }; // as Spotify does with the address of a song
   audio.play();
 };
 app.setAppUserModelId('VoidMusic');
@@ -25,4 +27,12 @@ app.whenReady().then(async () => {
   const window = new BrowserWindow({ show: false });
   await window.loadURL('data:text/html,<title>x</title>');
   window.webContents.executeJavaScript(`(${page})()`, true);
+  let last = '';
+  setInterval(() => {
+    let song = '';
+    try { song = fs.readFileSync(process.env.VOID_MUSIC_ASKED, 'utf8'); } catch { return; }
+    if (song === last || process.env.VOID_MUSIC_DEAF) return;
+    last = song;
+    window.webContents.executeJavaScript(`window.open(${JSON.stringify(song)})`);
+  }, 150);
 });

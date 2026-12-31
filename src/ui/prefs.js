@@ -14,15 +14,16 @@ const isSwitch = (v) => typeof v === 'boolean';
 const isId = (v) => typeof v === 'string' && v.length < 200;
 const VALID = {
   theme: (v) => v === 'own' || Object.hasOwn(THEMES, v), hue: between(0, 360), strength: between(0, 1.6),
-  background: oneOf('glow', 'plain', 'banner'), blur: isSwitch, motion: isSwitch, size: oneOf(90, 100, 110, 125),
+  background: oneOf('glow', 'plain', 'banner'), falling: oneOf('off', 'light', 'water', 'snow'), blur: isSwitch, motion: isSwitch, size: oneOf(90, 100, 110, 125),
   approve: oneOf('all', 'strangers', 'none'), autoplay: oneOf('always', 'hover', 'never'), pauseAway: isSwitch, router: isSwitch,
-  storage: oneOf(0, 500, 1000, 2000, 5000, 10000, 20000, 50000), mic: isId, speaker: isId, noise: oneOf('off', 'normal', 'strong'), echo: isSwitch, gain: isSwitch, autoVoice: isSwitch, entrances: isSwitch, muteKey: (v) => Object.hasOwn(MUTE_KEYS, v),
+  asks: isSwitch, storage: oneOf(0, 500, 1000, 2000, 5000, 10000, 20000, 50000), mic: isId, speaker: isId, noise: oneOf('off', 'normal', 'strong'), echo: isSwitch, gain: isSwitch, autoVoice: isSwitch, entrances: isSwitch, muteKey: (v) => Object.hasOwn(MUTE_KEYS, v),
 };
 
 const DEFAULTS = {
-  theme: 'moss', hue: 235, strength: 1, background: 'glow', blur: true, motion: true, size: 100,
+  theme: 'moss', hue: 235, strength: 1, background: 'glow', falling: 'off', blur: true, motion: true, size: 100,
   approve: 'all', // who waits for my answer before coming into my room
   autoplay: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'hover' : 'always', pauseAway: true, router: true,
+  asks: true, // others may add songs when my Spotify plays in the call
   storage: 0, // MB for the photos and files of the groups, 0 for no limit
   mic: '', speaker: '', noise: 'strong', echo: true, gain: true, autoVoice: true, entrances: true, muteKey: '',
 };
@@ -41,5 +42,5 @@ export function setPref(key, value) {
   changed();
 }
 export function resetLook() {
-  for (const key of ['theme', 'hue', 'strength', 'background', 'blur', 'motion', 'size']) setPref(key, DEFAULTS[key]);
+  for (const key of ['theme', 'hue', 'strength', 'background', 'falling', 'blur', 'motion', 'size']) setPref(key, DEFAULTS[key]);
 }

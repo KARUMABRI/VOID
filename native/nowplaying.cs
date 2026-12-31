@@ -3,7 +3,8 @@
 //
 //   nowplaying Spotify
 //
-// Writes a line of JSON whenever something changes. Reads "toggle", "next" or
+// Writes a line of JSON whenever something changes. "ends" is when the song
+// will be over, in milliseconds since 1970, or 0 when Windows doesn't know. Reads "toggle", "next" or
 // "previous", one per line, and exits when stdin closes.
 using System;
 using System.Diagnostics;
@@ -47,15 +48,25 @@ static class Program
         return b.Append('"').ToString();
     }
 
+    static long lastEnds;
+    static long Ends(Session s)
+    {
+        var t = s.GetTimelineProperties();
+        if (t.EndTime <= TimeSpan.Zero || t.EndTime < t.Position) return 0;
+        long ends = (long)(t.LastUpdatedTime.UtcDateTime - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc) + (t.EndTime - t.Position)).TotalMilliseconds;
+        if (Math.Abs(ends - lastEnds) > 400) lastEnds = ends; // it wavers a little
+        return lastEnds;
+    }
+
     static string Look()
     {
         bool open = false;
         foreach (var p in Process.GetProcessesByName(app)) { open = true; p.Dispose(); }
         var s = open ? Find() : null;
-        if (s == null) return "{\"open\":" + (open ? "true" : "false") + ",\"playing\":false,\"title\":\"\",\"artist\":\"\"}";
+        if (s == null) return "{\"open\":" + (open ? "true" : "false") + ",\"playing\":false,\"ends\":0,\"title\":\"\",\"artist\":\"\"}";
         var what = Wait(s.TryGetMediaPropertiesAsync());
         bool playing = s.GetPlaybackInfo().PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
-        return "{\"open\":true,\"playing\":" + (playing ? "true" : "false") + ",\"title\":" + Quote(what.Title) + ",\"artist\":" + Quote(what.Artist) + "}";
+        return "{\"open\":true,\"playing\":" + (playing ? "true" : "false") + ",\"ends\":" + (playing ? Ends(s) : 0) + ",\"title\":" + Quote(what.Title) + ",\"artist\":" + Quote(what.Artist) + "}";
     }
 
     static void Obey()

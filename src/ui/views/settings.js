@@ -58,6 +58,7 @@ choices('s-theme', 'theme', [...Object.entries(THEMES).map(([id, { name }]) => [
   node.style.setProperty('--s', theme.strength);
 });
 choices('s-background', 'background', [['glow', 'Brilho'], ['plain', 'Liso'], ['banner', 'Meu banner']]);
+choices('s-falling', 'falling', [['off', 'Desligada'], ['light', 'Luz'], ['water', 'Água'], ['snow', 'Neve']]);
 choices('s-size', 'size', [[90, 'Menor'], [100, 'Normal'], [110, 'Maior'], [125, 'Bem maior']]);
 choices('s-approve', 'approve', [['all', 'Todos'], ['strangers', 'Quem não é amigo'], ['none', 'Ninguém']]);
 choices('s-autoplay', 'autoplay', [['always', 'Sempre'], ['hover', 'Com o mouse em cima'], ['never', 'Nunca']]);

@@ -13,6 +13,8 @@ import { openPicker } from './picker.js';
 import { voiceBadge } from './voice.js';
 import { amSilent } from '../net/voice.js';
 import { musicGuest, guestChip } from './music.js';
+import { placeVideo, videoGuest } from './youtube.js';
+import { video } from '../net/youtube.js';
 import { groups } from '../net/groups.js';
 import { groupFace, openGroup } from './group.js';
 import { copyButton, go } from './shell.js';
@@ -96,14 +98,15 @@ function layOut() {
   const list = live();
   for (const [c, tile] of tiles) if (!list.includes(c)) { tile.video.srcObject = null; tile.remove(); tiles.delete(c); }
   for (const c of list) if (!tiles.has(c)) { tiles.set(c, makeTile(c)); $('stage').append(tiles.get(c)); }
-  placePreview(!list.length);
+  const tv = placeVideo($('stage'));
+  placePreview(!list.length && !tv);
   const stage = $('stage');
   stage.classList.toggle('focus', !!state.focus);
-  stage.style.setProperty('--columns', Math.ceil(Math.sqrt(Math.max(1, list.length))));
-  stage.style.setProperty('--rows', Math.max(4, list.length - 1));
-  for (const [c, tile] of tiles) { tile.classList.toggle('big', state.focus === c); updateTile(tile, c, list.length); }
+  stage.style.setProperty('--columns', Math.ceil(Math.sqrt(Math.max(1, list.length + tv))));
+  stage.style.setProperty('--rows', Math.max(4, list.length - 1 + tv * 2));
+  for (const [c, tile] of tiles) { tile.classList.toggle('big', state.focus === c); updateTile(tile, c, list.length + tv); }
   stage.querySelector('.empty')?.remove();
-  if (state.room && !list.length && !state.share) {
+  if (state.room && !list.length && !state.share && !tv) {
     stage.append(el('div', { className: 'empty' }, ...(state.room.blocked
       ? [el('h2', { textContent: 'Tem alguém aqui, mas não consegui ligar vocês' }), 'A internet de um dos dois não deixou os PCs se ligarem direto. Abram Ajustes e vejam Conexão, nos dois PCs. O VOID continua tentando.']
       : members.size
@@ -115,9 +118,9 @@ function layOut() {
 let shape = null;
 function renderStage() {
   const list = live();
-  if (!list.includes(state.focus) || list.length < 2) state.focus = null;
-  const now = [prefs.approve, state.room?.code, state.room?.open, state.room?.blocked, state.focus?.key, !!state.share, members.size > 0, ...list.map((c) => `${c.key}/${c.session}`)].join();
-  if (now === shape) { for (const [c, tile] of tiles) updateTile(tile, c, list.length); return; }
+  if (!list.includes(state.focus) || list.length + !!video() < 2) state.focus = null;
+  const now = [prefs.approve, state.room?.code, state.room?.open, state.room?.blocked, state.focus?.key, !!state.share, !!video(), members.size > 0, ...list.map((c) => `${c.key}/${c.session}`)].join();
+  if (now === shape) { for (const [c, tile] of tiles) updateTile(tile, c, list.length + !!video()); return; }
   shape = now;
   if (state.view === 'room' && state.room) morph(layOut); else layOut();
 }
@@ -144,10 +147,9 @@ onRender(() => {
   $('room-group').hidden = !g;
   if (g) { const room = g.info.rooms.find((r) => r.id === state.room.group.room); memo($('room-group'), [g.info, room], () => summary(groupFace(g), g.info.name, room?.name ?? '')); }
   const people = [{ key: 'me', p: profile, isLive: !!state.share, voice: state.voice && { muted: amSilent() }, talking: state.voice?.talking }, ...[...members.values()].map((c) => ({ key: `${c.key}/${c.session}`, seat: c.key, p: c, isLive: c.live !== null, voice: c.voice, talking: c.talking }))];
-  const guest = musicGuest();
-  if (guest) people.push({ key: 'music', guest, talking: guest.playing });
+  for (const guest of [musicGuest(), videoGuest()]) if (guest) people.push({ key: guest.key, guest, talking: guest.playing });
   syncList($('people'), people, (x) => x.key,
-    (x) => (x.guest ? el('li', {}, el('button', { className: 'chip', popoverTargetElement: $('music-menu') }), el('span', { hidden: true })) : el('li', {}, el('button', { className: 'chip', title: 'Ver perfil', onclick: () => (x.seat === undefined ? go('profile') : openPerson(x.seat)) }), el('span', { className: 'badge' }))),
+    (x) => (x.guest ? el('li', {}, el('button', { className: 'chip', popoverTargetElement: x.guest.menu }), el('span', { hidden: true })) : el('li', {}, el('button', { className: 'chip', title: 'Ver perfil', onclick: () => (x.seat === undefined ? go('profile') : openPerson(x.seat)) }), el('span', { className: 'badge' }))),
     (node, x) => {
       if (x.guest) { node.firstChild.title = x.guest.title; node.firstChild.classList.toggle('speaking', x.talking); memo(node.firstChild, x.guest.deps, () => guestChip(x.guest)); return; }
       node.firstChild.classList.toggle('live', x.isLive); node.firstChild.classList.toggle('speaking', !!x.talking); voiceBadge(node.lastChild, x.voice); memo(node.firstChild, looks(x.p), () => summary(x.p));

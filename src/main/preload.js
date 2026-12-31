@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('desktop', {
   startMusic: () => ipcRenderer.invoke('music-start'),
   stopMusic: () => ipcRenderer.invoke('music-stop'),
   orderMusic: (order) => ipcRenderer.invoke('music-order', order),
+  playSong: (id) => ipcRenderer.invoke('music-play', id),
   openMusic: () => ipcRenderer.invoke('music-open'),
   onMusic: (fn) => ipcRenderer.on('music', (_e, now) => fn(now)),
   muteKey: (key) => ipcRenderer.invoke('mute-key', key),

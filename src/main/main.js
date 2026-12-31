@@ -33,7 +33,12 @@ function createWindow() {
     },
   });
   window.removeMenu();
-  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  window.webContents.setWindowOpenHandler(({ url }) => { // the links in YouTube's player
+    if (url.startsWith('https://www.youtube.com/')) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  // YouTube only plays for those who say who they are; an app does it this way.
+  window.webContents.session.webRequest.onBeforeSendHeaders({ urls: ['https://www.youtube-nocookie.com/embed/*'] }, ({ requestHeaders }, go) => go({ requestHeaders: { ...requestHeaders, Referer: 'https://app.telinha.desktop/' } }));
   window.webContents.on('will-navigate', (e) => e.preventDefault());
   window.on('focus', () => window.flashFrame(false));
   return window;
