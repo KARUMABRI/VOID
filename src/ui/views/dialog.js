@@ -8,6 +8,7 @@ import { chooseFiles } from './transfers.js';
 import { inviteFriend } from './friends.js';
 import { enter } from './home.js';
 import { canEnter } from '../net/open-room.js';
+import { volumeOf, setVolume } from '../net/voice.js';
 
 let shown = null; // a friend code, or a seat number in the room
 let confirming = false;
@@ -46,6 +47,9 @@ function render() {
   if (!person) { if ($('person').open) $('person').close(); return; }
   const code = contact ? contact.code : shown;
   memo($('person-card'), allLooks(person).concat(!contact), () => card(person, !contact));
+  $('person-voice').hidden = !(contact?.scope === 'room' && contact.voice);
+  $('person-volume').value = contact ? volumeOf(contact) : 1;
+  $('person-volume').oninput = () => setVolume(contact, Number($('person-volume').value));
   memo($('person-actions'), [shown, contact, code, confirming, friends.get(code)?.status, isInRoom(code), state.room, online.get(code)?.room], () => actions(shown, contact, code));
 }
 onRender(() => { if ($('person').open) render(); });

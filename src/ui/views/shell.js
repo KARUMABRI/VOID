@@ -21,11 +21,12 @@ function showView() {
   $('tabs').style.setProperty('--tab-on', state.view === 'profile' ? 0 : 1);
 }
 
-export function go(view) {
-  if (view === state.view) return;
+// "then" runs once the page is there, to scroll to something in it.
+export function go(view, then = () => {}) {
+  if (view === state.view) { then(); return; }
   state.view = view;
   changed();
-  morph(showView, 'turning');
+  morph(() => { showView(); then(); }, 'turning');
 }
 
 export function copyButton(button, iconBox, text) {

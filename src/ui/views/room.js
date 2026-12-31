@@ -9,6 +9,8 @@ import { watch, unwatch, stopShare } from '../net/stream.js';
 import { avatar, banner, looks, summary } from './person.js';
 import { openPerson } from './dialog.js';
 import { openPicker } from './picker.js';
+import { voiceBadge } from './voice.js';
+import { amSilent } from '../net/voice.js';
 import { copyButton, go } from './shell.js';
 
 const PREVIEW_FPS = 15; // light on games
@@ -133,10 +135,10 @@ onRender(() => {
   renderStage();
   if (!state.room) return;
   $('room-code').textContent = state.room.code;
-  const people = [{ key: 'me', p: profile, isLive: !!state.share }, ...[...members.values()].map((c) => ({ key: `${c.key}/${c.session}`, seat: c.key, p: c, isLive: c.live !== null }))];
+  const people = [{ key: 'me', p: profile, isLive: !!state.share, voice: state.voice && { muted: amSilent() }, talking: state.voice?.talking }, ...[...members.values()].map((c) => ({ key: `${c.key}/${c.session}`, seat: c.key, p: c, isLive: c.live !== null, voice: c.voice, talking: c.talking }))];
   syncList($('people'), people, (x) => x.key,
-    (x) => el('li', {}, el('button', { className: 'chip', title: 'Ver perfil', onclick: () => (x.seat === undefined ? go('profile') : openPerson(x.seat)) })),
-    (node, x) => { node.firstChild.classList.toggle('live', x.isLive); memo(node.firstChild, looks(x.p), () => summary(x.p)); });
+    (x) => el('li', {}, el('button', { className: 'chip', title: 'Ver perfil', onclick: () => (x.seat === undefined ? go('profile') : openPerson(x.seat)) }), el('span', { className: 'badge' })),
+    (node, x) => { node.firstChild.classList.toggle('live', x.isLive); node.firstChild.classList.toggle('speaking', !!x.talking); voiceBadge(node.lastChild, x.voice); memo(node.firstChild, looks(x.p), () => summary(x.p)); });
   $('status').textContent = notice || statusText();
   $('send-file').disabled = !members.size;
   $('share').textContent = state.share ? 'Parar de compartilhar' : 'Compartilhar tela';

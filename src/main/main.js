@@ -1,4 +1,4 @@
-const { app, BrowserWindow, clipboard, ipcMain, powerSaveBlocker } = require('electron');
+const { app, BrowserWindow, clipboard, globalShortcut, ipcMain, powerSaveBlocker } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');
 
@@ -6,6 +6,8 @@ require('./data-folder')(app);
 
 const UI = path.join(__dirname, '..', 'ui');
 const COLORS = { background: '#14170f', overlay: '#00000000', symbols: '#adadad' }; // the page picks its own colours
+
+const MUTE_KEYS = ['CommandOrControl+Shift+M', 'Alt+M', 'F8', 'F9', 'Insert'];
 
 // Direct connections need the real LAN addresses (also makes Radmin/Tailscale work).
 app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns');
@@ -54,6 +56,10 @@ function handleWindowRequests(window) {
     if (on && blocker === null) blocker = powerSaveBlocker.start('prevent-display-sleep');
     if (!on && blocker !== null) { powerSaveBlocker.stop(blocker); blocker = null; }
   });
+  ipcMain.handle('mute-key', (_e, key) => { // works inside games too; only while in the voice chat
+    globalShortcut.unregisterAll();
+    return MUTE_KEYS.includes(key) && globalShortcut.register(key, () => window.webContents.send('mute-key'));
+  });
   ipcMain.handle('busy', (_e, on) => { busy = !!on; });
   return { isBusy: () => busy };
 }
@@ -70,6 +76,7 @@ else app.whenReady().then(() => {
   require('./files')(context);
   const audio = require('./audio')(context);
   require('./games')(context);
+  require('./usage')(context);
   require('./router')(app);
   require('./updates')({ ...context, isBusy });
 

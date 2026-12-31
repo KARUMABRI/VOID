@@ -46,6 +46,14 @@ scenario('arquivos', async ({ step, open }) => {
     assert(fs.readFileSync(`${file}:Zone.Identifier`, 'utf8').includes('ZoneId=3'), 'not marked as from the internet');
     return `${seconds.toFixed(1)} s`;
   });
+  await step('arquivo alterado no caminho é recusado e apagado', async () => {
+    await a.ev("window.realSend = RTCDataChannel.prototype.send; let n = 0; RTCDataChannel.prototype.send = function (d) { if (d instanceof ArrayBuffer && ++n === 20) new Uint8Array(d)[7] ^= 1; return window.realSend.call(this, d); }; undefined");
+    await offer('alterado.bin', 3 * MB); await b.press('#transfers', 'Aceitar');
+    await Promise.all([a, b].map((x) => x.until(`${last}.state === 'failed'`)));
+    await a.ev('RTCDataChannel.prototype.send = window.realSend, undefined'); await sleep(500);
+    assert((await b.ev(`${last}.note`)).includes('diferente do original'), await b.ev(`${last}.note`));
+    assert(!received().some((f) => f.includes('alterado') || f.endsWith('.part')), 'the bad file was kept');
+  });
   await step('nome repetido, vazio e nome perigoso', async () => {
     for (const [name, size] of [['Vídeo da Ação.mp4', 1000], ['vazio.txt', 0], ['..\\..\\Desktop\\ma:l?.exe', 1000]]) { await offer(name, size); await b.press('#transfers', 'Aceitar'); await finished(); }
     const names = received().sort().join('|');

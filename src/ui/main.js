@@ -6,6 +6,7 @@ import './views/network.js';
 import './views/shell.js';
 import './views/home.js';
 import './views/room.js';
+import './views/voice.js';
 import './views/friends.js';
 import './views/profile.js';
 import './views/transfers.js';

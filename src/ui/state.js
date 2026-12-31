@@ -3,6 +3,7 @@ export const state = {
   view: 'room',  // room | friends | settings | profile
   room: null,    // { code, peer, seat, prefix, auth, stop, mine: I opened it, open: friends see it }
   share: null,   // { stream, quality, label }
+  voice: null,   // { mic, muted, deaf, talking } while I'm in the voice chat
   focus: null,   // the contact whose screen is enlarged
 };
 

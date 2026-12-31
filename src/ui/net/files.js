@@ -1,6 +1,7 @@
 /* Files go over their own direct Link. Offer -> the friend accepts -> chunks,
    with the receiver confirming what it has written so a slow disk never piles
    data up in memory. */
+import { hex } from '../util.js';
 import { changed } from '../state.js';
 import { Link } from './link.js';
 import { handle, whenGone } from './contact.js';
@@ -11,6 +12,16 @@ const IN_FLIGHT = 16 * BLOCK;    // sent but not yet confirmed
 const MAX_OFFERS = 20;           // waiting offers accepted from one friend
 const OPEN_WITHIN = 25000;
 const { desktop } = window;
+
+/* Both sides work the same blocks into one SHA-256 chain. The sender ends with
+   its result, and the receiver only keeps a file that gives the same one. */
+const START = new Uint8Array(32);
+async function chain(sum, block) {
+  const both = new Uint8Array(64);
+  both.set(sum);
+  both.set(new Uint8Array(await crypto.subtle.digest('SHA-256', block)), 32);
+  return new Uint8Array(await crypto.subtle.digest('SHA-256', both));
+}
 
 // id -> { id, c, who, dir: 'in' | 'out', name, size, state, bytes, note, saved }
 // state: offer -> connecting -> active -> done | failed
@@ -33,7 +44,7 @@ export function sendFiles(c, files) {
   for (const file of files) {
     const x = create(crypto.randomUUID(), c, 'out', file.name, file.size);
     x.file = file;
-    if (c.files) c.send({ t: 'file', id: x.id, name: file.name, size: file.size });
+    if (c.files) c.send({ t: 'file', id: x.id, name: file.name, size: file.size, sum: true });
     else end(x, 'failed', `${c.name} precisa atualizar o app para receber arquivos.`);
   }
 }
@@ -60,11 +71,13 @@ async function startSending(x) {
 async function pump(x, dc) {
   setState(x, 'active');
   const { file } = x;
+  let sum = START;
   const mustWait = (sent) => x.state === 'active' && (dc.bufferedAmount > 4 * BLOCK || sent - x.bytes > IN_FLIGHT);
   dc.onbufferedamountlow = () => x.wake?.();
   for (let at = 0; at < x.size;) {
     const block = await file.slice(at, at + BLOCK).arrayBuffer();
     if (!block.byteLength) throw new Error('file changed');
+    sum = await chain(sum, block);
     for (let i = 0; i < block.byteLength; i += CHUNK) {
       while (mustWait(at + i)) await new Promise((r) => { x.wake = r; });
       if (x.state !== 'active') return;
@@ -72,6 +85,7 @@ async function pump(x, dc) {
     }
     at += block.byteLength;
   }
+  if (x.state === 'active') dc.send(`sum ${hex(sum)}`);
 }
 
 /* ---------- receiving ---------- */
@@ -93,7 +107,8 @@ export async function accept(x) {
 function receiveInto(x, dc) {
   dc.binaryType = 'arraybuffer';
   setState(x, 'active');
-  let got = 0, held = [], heldBytes = 0, disk = Promise.resolve();
+  let got = 0, held = [], heldBytes = 0, disk = Promise.resolve(), sum = START, tellSum;
+  const theirSum = x.checked ? new Promise((r) => { tellSum = r; }) : null; // older versions don't send one
   const fail = (e) => { console.warn('write file', e); if (running(x)) cancel(x, 'Não consegui gravar o arquivo no disco.'); };
 
   const writeHeld = () => {
@@ -104,6 +119,7 @@ function receiveInto(x, dc) {
     heldBytes = 0;
     disk = disk.then(async () => {
       if (x.state !== 'active') return;
+      sum = await chain(sum, block);
       await desktop.fileWrite(x.id, block);
       progress(x, x.bytes + block.length);
       if (x.state === 'active') dc.send(String(x.bytes));
@@ -111,13 +127,15 @@ function receiveInto(x, dc) {
     disk.catch(fail);
   };
   const finish = () => disk.then(async () => {
+    if (theirSum && await theirSum !== hex(sum)) { if (running(x)) cancel(x, 'O arquivo chegou diferente do original e foi apagado. Peça de novo.'); return; }
     if (x.state !== 'active') return;
     x.saved = await desktop.fileFinish(x.id);
     dc.send('done');
-    end(x, 'done', 'Salvo em Downloads\\VOID', 1000);
+    end(x, 'done', x.checked ? 'Conferido e salvo em Downloads\\VOID' : 'Salvo em Downloads\\VOID', 1000);
   }).catch(fail);
 
   dc.onmessage = ({ data }) => {
+    if (typeof data === 'string' && data.startsWith('sum ')) { tellSum?.(data.slice(4)); return; }
     if (x.state !== 'active' || !(data instanceof ArrayBuffer)) return;
     got += data.byteLength;
     if (got > x.size) { fail(new Error('too much data')); return; }
@@ -197,6 +215,7 @@ handle('file', (c, m) => {
   if (typeof m.id !== 'string' || !/^[0-9a-f-]{36}$/.test(m.id) || transfers.has(m.id)) return;
   if (!Number.isSafeInteger(m.size) || m.size < 0 || waiting >= MAX_OFFERS) return;
   const x = create(m.id, c, 'in', String(m.name ?? '').slice(0, 200) || 'arquivo', m.size);
+  x.checked = m.sum === true;
   offers.forEach((fn) => fn(x));
 });
 about('file-ok', (x) => (x.dir === 'out' && x.state === 'offer' ? startSending(x) : undefined));

@@ -5,6 +5,7 @@ import { prefs, setPref } from '../prefs.js';
 import { RTC } from '../net/broker.js';
 import { lookAtNetwork } from '../net/paths.js';
 import { reportLines } from '../net/report.js';
+import { healthLines } from '../net/health.js';
 import { reachable } from '../net/friends.js';
 
 const WORDS = {
@@ -14,10 +15,10 @@ const WORDS = {
 };
 const HELPED = ' O roteador abriu um caminho para o VOID, o que ajuda bastante.';
 
-let looking = false, looked = false;
-async function look() {
-  if (looking) return;
-  looking = looked = true;
+let looking = null, looked = false; // the check going on, if any
+const look = () => (looking ??= check().finally(() => { looking = null; }));
+async function check() {
+  looked = true;
   $('n-look').disabled = true;
   $('n-result').textContent = 'Testando…';
   $('n-hint').textContent = '';
@@ -30,16 +31,25 @@ async function look() {
     console.warn('network', e);
     $('n-result').textContent = 'Não consegui testar';
   }
-  looking = false;
   $('n-look').disabled = false;
 }
 
 async function copyReport() {
-  const lines = reportLines();
-  await window.desktop.copy([`VOID ${await window.desktop.version()}`, `Internet: ${$('n-result').textContent}. ${$('n-hint').textContent}`,
-    `Servidor que apresenta: ${reachable() ? 'ligado' : 'sem resposta'}`, 'Tentativas:', ...(lines.length ? lines : ['nenhuma ainda'])].join('\n'));
-  $('n-copy').textContent = 'Copiado';
-  setTimeout(() => { $('n-copy').textContent = 'Copiar relatório'; }, 1500);
+  const button = $('n-copy');
+  button.disabled = true;
+  button.textContent = 'Medindo…';
+  try {
+    await (looked ? looking : look());
+    const lines = reportLines();
+    await window.desktop.copy([
+      `VOID ${await window.desktop.version()}, ${new Date().toLocaleString('pt-BR')}`, '', 'DESEMPENHO', ...await healthLines(), '', 'CONEXÃO',
+      `Internet: ${$('n-result').textContent}. ${$('n-hint').textContent}`, `Servidor que apresenta: ${reachable() ? 'ligado' : 'sem resposta'}`,
+      'Tentativas:', ...(lines.length ? lines : ['nenhuma ainda']),
+    ].join('\n'));
+    button.textContent = 'Copiado';
+  } catch (e) { console.warn('report', e); button.textContent = 'Não consegui copiar'; }
+  button.disabled = false;
+  setTimeout(() => { button.textContent = 'Copiar relatório'; }, 1500);
 }
 
 $('n-copy').onclick = copyReport;

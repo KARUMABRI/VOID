@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; media-src 'self' blob: mediastream:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; media-src 'self' blob: mediastream:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'">
 <title>VOID</title>
 <link rel="icon" href="logo.svg">
 <link rel="stylesheet" href="style.css">
@@ -16,6 +16,10 @@
   <symbol id="i-settings" viewBox="0 0 24 24"><path d="M3 7h9m6 0h3M3 17h3m6 0h9"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M16 4.5A2.5 2.5 0 0 0 13.5 3H6a3 3 0 0 0-3 3v7.5A2.5 2.5 0 0 0 4.5 16"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5v3"/></symbol>
+  <symbol id="i-mic-off" viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5v3M3.5 3.5l17 17"/></symbol>
+  <symbol id="i-phones" viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13.5" width="4.5" height="7" rx="2"/><rect x="16.5" y="13.5" width="4.5" height="7" rx="2"/></symbol>
+  <symbol id="i-phones-off" viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13.5" width="4.5" height="7" rx="2"/><rect x="16.5" y="13.5" width="4.5" height="7" rx="2"/><path d="M3.5 3.5l17 17"/></symbol>
   <symbol id="i-file" viewBox="0 0 24 24"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"/></symbol>
 </svg>
 
@@ -31,7 +35,17 @@
   <h2 id="rail-title">Online</h2>
   <div id="rail-friends"></div>
   <button data-view="profile" id="rail-me" class="chip" title="Seu perfil"></button>
+  <div id="rail-voice" role="group" aria-label="Voz">
+    <button id="v-mic"></button>
+    <button id="v-deaf"></button>
+    <button id="v-more" popovertarget="v-menu" title="Escolher o microfone" aria-label="Escolher o microfone"><svg class="icon"><use href="#i-settings"/></svg></button>
+  </div>
 </nav>
+<div id="v-menu" popover>
+  <label>Microfone <select data-device="mic"></select></label>
+  <label>Ouvir as vozes em <select data-device="speaker"></select></label>
+  <button id="v-all">Mais ajustes de voz</button>
+</div>
 
 <div id="page">
   <header id="toolbar"><button id="toggle-side" class="icon-button" title="Mostrar ou recolher a barra lateral"><svg class="icon"><use href="#i-side"/></svg></button><button id="update"><svg class="icon"><use href="#i-update"/></svg><span id="update-label"></span></button></header>
@@ -40,7 +54,7 @@
       <div id="home">
         <form id="join">
           <h1>Mostre sua tela para os amigos</h1>
-          <p class="hint">Com o som do PC, direto de um computador para o outro. A conversa continua no Discord.</p>
+          <p class="hint">Com o som do PC e chat de voz, direto de um computador para o outro. <span id="voice-note">Ao entrar na sala, seu microfone liga.</span></p>
           <label>Seu nome <input id="name" maxlength="24" required autocomplete="off"></label>
           <button type="button" class="primary" id="create">Criar uma sala</button>
           <label class="inline" title="Quem está na sua lista de amigos vê a sala e entra sem código"><span>Deixar a sala visível para os amigos</span><input type="checkbox" class="switch" id="open-next"></label>
@@ -63,6 +77,7 @@
         <footer class="bar-bottom">
           <div id="mini"></div>
           <span id="status" role="status"></span>
+          <button id="v-join" title="Conversar por voz com quem está na sala">Entrar na voz</button>
           <button id="send-file" title="Você também pode arrastar arquivos para cá">Enviar arquivo</button>
           <button class="primary" id="share">Compartilhar tela</button>
         </footer>
@@ -105,14 +120,26 @@
         <label class="setting"><span>Desfoques</span><input type="checkbox" class="switch" id="s-blur"></label>
         <label class="setting"><span>Animações do app</span><input type="checkbox" class="switch" id="s-motion"></label>
       </div></div>
+      <div class="group"><h2>Voz</h2><div class="box">
+        <label class="setting"><span>Entrar na voz junto com a sala</span><input type="checkbox" class="switch" id="v-auto"></label>
+        <label class="setting"><span>Microfone</span><select id="v-in" data-device="mic"></select></label>
+        <label class="setting"><span>Ouvir as vozes em</span><select id="v-out" data-device="speaker"></select></label>
+        <div class="setting"><span>Redução de ruído</span><div id="v-noise" class="segments" role="radiogroup" aria-label="Redução de ruído"></div></div>
+        <label class="setting"><span>Cancelar eco</span><input type="checkbox" class="switch" id="v-echo"></label>
+        <label class="setting"><span>Ajustar meu volume sozinho</span><input type="checkbox" class="switch" id="v-gain"></label>
+        <label class="setting"><span>Atalho para silenciar, mesmo dentro do jogo</span><select id="v-key"></select></label>
+        <div class="setting"><span>Como meus amigos me ouvem</span><i class="track level" aria-hidden="true"><i id="v-level"></i></i><button id="v-test">Testar microfone</button></div>
+      </div><p id="v-hint" class="hint" role="status"></p></div>
       <div class="group"><h2>Conexão</h2><div class="box">
         <div class="setting"><span>Sua internet para ligação direta</span><b id="n-result" role="status"></b><button id="n-look">Testar de novo</button></div>
-        <div class="setting"><span>Relatório para quem estiver ajudando</span><button id="n-copy">Copiar relatório</button></div>
         <label class="setting"><span>Pedir ao roteador um caminho direto</span><input type="checkbox" class="switch" id="n-router"></label>
       </div><p id="n-hint" class="hint"></p></div>
       <div class="group"><h2>Sons</h2><div class="box">
         <label class="setting"><span>Sons da sala e dos avisos</span><input type="checkbox" class="switch" id="p-sounds"></label>
       </div></div>
+      <div class="group"><h2>Relatório</h2><div class="box">
+        <div class="setting"><span>Para mandar a quem estiver ajudando</span><button id="n-copy">Copiar relatório</button></div>
+      </div><p class="hint">Mostra o desempenho do PC, da transmissão, da voz e da conexão. Não leva nomes, códigos nem endereços.</p></div>
       <div class="ending"><p id="version" class="hint"></p><button id="s-reset">Voltar ao visual original</button></div>
     </section>
 
@@ -152,6 +179,7 @@
 
 <dialog id="person" aria-label="Perfil">
   <div id="person-card"></div>
+  <label id="person-voice" class="inline" hidden><span>Volume da voz</span><input type="range" id="person-volume" min="0" max="1" step="0.02"></label>
   <div id="person-actions" class="actions"></div>
 </dialog>
 

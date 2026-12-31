@@ -3,7 +3,7 @@ const { scenario, createRoom, joinRoom, sleep, assert } = require('./harness');
 // Records which chimes start, by a pitch only each one has, without playing them.
 const listen = `(() => {
   localStorage.sounds = '1'; window.heard = [];
-  const names = { 659: 'enter', 783: 'leave', 2637: 'notice' };
+  const names = { 659: 'enter', 783: 'leave', 2637: 'notice', 587: 'voice' };
   AudioContext.prototype.resume = async () => {};
   AudioContext.prototype.createOscillator = function () {
     const tone = new OscillatorNode(new OfflineAudioContext(1, 1, 48000));
@@ -17,7 +17,7 @@ const heard = async (app, expected) => {
 };
 
 scenario('sons', async ({ step, open }) => {
-  const [a, b] = await Promise.all([open('A', 9431), open('B', 9432)]);
+  const [a, b] = await Promise.all([9431, 9432].map((port, i) => open('AB'[i], port, { voice: true, flags: ['--mute-audio'] })));
   await step('suaves e curtos', async () => {
     const report = JSON.parse(await a.ev(`(async () => { const out = {}; for (const n of ['enter', 'leave', 'notice']) {
       const c = new OfflineAudioContext(1, 48000, 48000); T.schedule(c, n, 0);
@@ -31,6 +31,10 @@ scenario('sons', async ({ step, open }) => {
   let code;
   await step('criar a sala', async () => { code = await createRoom(a, 'Ana'); await sleep(2100); await heard(a, 'enter'); });
   await step('alguém entra', async () => { await joinRoom(b, 'Beto', code); await heard(a, 'enter'); await heard(b, 'enter'); });
+  await step('sair da voz e voltar tem o próprio som', async () => {
+    await b.click('#v-join'); await heard(a, 'voice'); await heard(b, 'voice');
+    await b.click('#v-join'); await heard(a, 'voice'); await heard(b, 'voice');
+  });
   await step('alguém sai', async () => { await b.click('#leave'); await heard(a, 'leave'); await heard(b, 'leave'); });
   await step('avisos', async () => {
     await a.click('[data-view=friends]'); await Promise.all([a, b].map((x) => x.until('T.reachable()')));

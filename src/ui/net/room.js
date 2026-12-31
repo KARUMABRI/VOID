@@ -9,6 +9,10 @@ import { profile, wholeProfile, cleanName } from './profile.js';
 export const SEATS = 8;
 const RECALL = 8000;
 
+const onEntering = [], onLeaving = [];
+export const whenEntered = (fn) => onEntering.push(fn);
+export const beforeLeaving = (fn) => onLeaving.push(fn);
+
 export const newRoomCode = () => randomCode(3);
 
 export async function join(rawCode, { mine = false, open = false } = {}) {
@@ -34,12 +38,11 @@ export async function join(rawCode, { mine = false, open = false } = {}) {
   // Later on, the higher seat is the one that calls again after a dropout.
   const timer = setInterval(() => { for (let s = 0; s < seat; s++) call(s); }, RECALL);
   room.stop = () => { clearInterval(timer); stopPeer(); };
+  onEntering.forEach((fn) => fn());
   changed();
   return 'ok';
 }
 
-const onLeaving = [];
-export const beforeLeaving = (fn) => onLeaving.push(fn);
 export function leave() {
   if (!state.room) return;
   onLeaving.forEach((fn) => fn());

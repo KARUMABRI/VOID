@@ -6,7 +6,7 @@ import { toast } from './toasts.js';
 import { chime } from './sounds.js';
 
 const VOID = { name: 'VOID', avatar: 'logo.svg' };
-const streaming = () => !!state.share || [...members.values()].some((c) => c.wanted);
+const streaming = () => !!state.share || [...members.values()].some((c) => c.wanted || (state.voice && c.voice));
 let version = '', update = { step: 'idle' }, told = false, busy = false;
 
 function drawButton() {

@@ -2,11 +2,16 @@
 import { $ } from '../util.js';
 import { state, onRender } from '../state.js';
 import { whenJoined, whenGone } from '../net/contact.js';
+import { whenVoiceChanges } from '../net/voice.js';
 
 const SOUNDS = { // [note in Hz, starts at], in seconds
   enter: [[659.26, 0], [987.77, 0.085]],
   leave: [[783.99, 0], [523.25, 0.085]],
   notice: [[1046.5, 0], [1318.51, 0.07], [1567.98, 0.14]],
+  in: [[587.33, 0], [880, 0.07]], // the voice chat
+  out: [[880, 0], [587.33, 0.07]],
+  mute: [[440, 0]],
+  unmute: [[698.46, 0]],
 };
 const LOUDNESS = 0.07;
 const RING = 0.32;
@@ -48,6 +53,8 @@ onRender(() => {
   since = Date.now();
   chime(room ? 'enter' : 'leave');
 });
+
+whenVoiceChanges((what, along) => { if (!along) chime(what); }); // the room has its own
 
 const leaving = new Map(); // name -> timer
 whenJoined((c) => {

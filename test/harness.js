@@ -7,14 +7,15 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const OUT = process.env.VOID_SHOTS || path.join(os.tmpdir(), 'void-test');
-const MODULES = ['state.js', 'prefs.js', 'net/clips.js', 'net/broker.js', 'net/contact.js', 'net/paths.js', 'net/report.js', 'net/room.js', 'net/open-room.js', 'net/stream.js', 'net/files.js', 'net/friends.js', 'net/profile.js', 'net/identity.js', 'views/sounds.js'];
+const MODULES = ['state.js', 'prefs.js', 'net/clips.js', 'net/broker.js', 'net/contact.js', 'net/paths.js', 'net/report.js', 'net/health.js', 'net/room.js', 'net/open-room.js', 'net/stream.js', 'net/files.js', 'net/voice.js', 'net/friends.js', 'net/profile.js', 'net/identity.js', 'views/sounds.js'];
+const PRETEND_MIC = '--use-fake-device-for-media-stream'; // never the real one
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const opened = [];
 process.env.VOID_ROUTER ??= 'off'; // never touch the real router
 
-async function open(name, port, { data = fs.mkdtempSync(path.join(os.tmpdir(), 'void-')), command, modules = true } = {}) {
+async function open(name, port, { data = fs.mkdtempSync(path.join(os.tmpdir(), 'void-')), command, modules = true, voice = false, flags = [] } = {}) {
   const [exe, ...args] = command ?? (process.env.VOID_EXE ? [process.env.VOID_EXE] : [path.join(ROOT, 'node_modules/electron/dist/electron.exe'), ROOT]);
-  const child = spawn(exe, [...args, `--remote-debugging-port=${port}`, `--user-data-dir=${data}`], { stdio: 'ignore' });
+  const child = spawn(exe, [...args, `--remote-debugging-port=${port}`, `--user-data-dir=${data}`, PRETEND_MIC, ...flags], { stdio: 'ignore' });
   opened.push({ child, data });
   let page;
   for (let i = 0; i < 80 && !page; i++) {
@@ -51,6 +52,7 @@ async function open(name, port, { data = fs.mkdtempSync(path.join(os.tmpdir(), '
   if (modules) {
     await ev(`Promise.all(${JSON.stringify(MODULES)}.map((m) => import(new URL(m, location.href).href))).then((all) => { window.T = Object.assign({}, ...all); window.$ = (i) => document.getElementById(i); })`);
     await until("$('my-code').textContent");
+    if (!voice) await ev("T.setPref('autoVoice', false)"); // only where the test is about it: the pretend microphone beeps
   }
   return {
     name, ev, until, cdp, data, problems, pid: child.pid,

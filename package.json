@@ -1,7 +1,7 @@
 {
   "name": "telinha",
   "productName": "VOID",
-  "version": "2.4.8",
+  "version": "2.5.0",
   "description": "Compartilhamento direto de tela e som entre amigos",
   "author": "VOID",
   "private": true,
@@ -17,7 +17,11 @@
     "files": [
       "src/**",
       "node_modules/peerjs/dist/peerjs.min.js",
-      "!node_modules/**/*.map"
+      "!node_modules/**/*.map",
+      "!node_modules/@sapphi-red/web-noise-suppressor/README.md",
+      "!node_modules/@sapphi-red/web-noise-suppressor/dist/{rnnoise,noiseGate,speex}/**",
+      "!node_modules/@sapphi-red/web-noise-suppressor/dist/{speex,rnnoise,rnnoise_simd}.wasm",
+      "!node_modules/@sapphi-red/web-noise-suppressor/dist/index.*"
     ],
     "extraResources": [
       {
@@ -27,6 +31,10 @@
       {
         "from": "bin/gamewatch.exe",
         "to": "gamewatch.exe"
+      },
+      {
+        "from": "bin/gpuload.exe",
+        "to": "gpuload.exe"
       },
       {
         "from": "bin/steady.exe",
@@ -60,6 +68,7 @@
     }
   },
   "dependencies": {
+    "@sapphi-red/web-noise-suppressor": "0.4.2",
     "electron-updater": "6.8.11",
     "peerjs": "1.5.5"
   },

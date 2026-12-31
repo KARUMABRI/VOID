@@ -7,18 +7,22 @@ export const THEMES = { // hue, and how strong the colour is
   rose: { name: 'Rosa', hue: 355, strength: 1.2 }, amber: { name: 'Âmbar', hue: 70, strength: 1.1 },
   graphite: { name: 'Grafite', hue: 121, strength: 0 },
 };
+export const MUTE_KEYS = { '': 'Nenhum', 'CommandOrControl+Shift+M': 'Ctrl + Shift + M', 'Alt+M': 'Alt + M', F8: 'F8', F9: 'F9', Insert: 'Insert' };
 const oneOf = (...list) => (v) => list.includes(v);
 const between = (min, max) => (v) => Number.isFinite(v) && v >= min && v <= max;
 const isSwitch = (v) => typeof v === 'boolean';
+const isId = (v) => typeof v === 'string' && v.length < 200;
 const VALID = {
   theme: (v) => v === 'own' || Object.hasOwn(THEMES, v), hue: between(0, 360), strength: between(0, 1.6),
   background: oneOf('glow', 'plain', 'banner'), blur: isSwitch, motion: isSwitch, size: oneOf(90, 100, 110, 125),
   autoplay: oneOf('always', 'hover', 'never'), pauseAway: isSwitch, router: isSwitch,
+  mic: isId, speaker: isId, noise: oneOf('off', 'normal', 'strong'), echo: isSwitch, gain: isSwitch, autoVoice: isSwitch, muteKey: (v) => Object.hasOwn(MUTE_KEYS, v),
 };
 
 const DEFAULTS = {
   theme: 'moss', hue: 235, strength: 1, background: 'glow', blur: true, motion: true, size: 100,
   autoplay: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'hover' : 'always', pauseAway: true, router: true,
+  mic: '', speaker: '', noise: 'strong', echo: true, gain: true, autoVoice: true, muteKey: '',
 };
 export const prefs = { ...DEFAULTS };
 try {
