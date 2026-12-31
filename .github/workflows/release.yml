@@ -50,3 +50,47 @@ jobs:
           git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
           gh release create "$TAG" --verify-tag --title "VOID ${TAG#v}" --notes "$(git tag -l --format='%(contents:body)' "$TAG")" \
             dist/VOID-Instalador.exe dist/VOID-Instalador.exe.blockmap dist/latest.yml
+
+  # Faz o que acontece no PC de quem já tem o app: a versão anterior acha esta,
+  # baixa sozinha e a instala quando o app fecha.
+  conferir:
+    needs: publicar
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Atualizar sozinho a partir da versão anterior
+        shell: pwsh
+        run: |
+          $exe = "$env:LOCALAPPDATA\Programs\telinha\VOID.exe"
+          $ready = "$env:LOCALAPPDATA\telinha-updater\pending\update-info.json"
+          function Get-Installed { if (Test-Path $exe) { (Get-Item $exe).VersionInfo.ProductVersion } }
+          $before = gh release list --limit 10 --exclude-drafts --json tagName --jq '.[].tagName' | Where-Object { $_ -ne $env:TAG } | Select-Object -First 1
+          if (-not $before) { 'Ainda não há versão anterior.'; exit 0 }
+          gh release download $before --pattern VOID-Instalador.exe --dir anterior
+          Start-Process anterior\VOID-Instalador.exe /S -Wait
+          "Instalada: $(Get-Installed)"
+          # Logo depois de publicar, o GitHub pode demorar um pouco para mostrar a versão nova.
+          for ($try = 1; $try -le 5 -and -not (Test-Path $ready); $try++) {
+            Stop-Process -Name VOID -Force -ErrorAction SilentlyContinue
+            Start-Process $exe
+            for ($i = 0; $i -lt 60 -and -not (Test-Path $ready); $i++) { Start-Sleep 1 }
+          }
+          if (-not (Test-Path $ready)) { throw 'O app não baixou a versão nova.' }
+          'Baixou sozinho. Fechando o app.'
+          Start-Sleep 5
+          Get-Process VOID | Where-Object MainWindowHandle -ne 0 | ForEach-Object { [void]$_.CloseMainWindow() }
+          for ($i = 0; $i -lt 90 -and "v$(Get-Installed)" -notlike "$env:TAG*"; $i++) { Start-Sleep 1 }
+          "Depois de fechar: $(Get-Installed)"
+          if ("v$(Get-Installed)" -notlike "$env:TAG*") { throw 'A versão não trocou ao fechar.' }
+          Start-Sleep 5
+          $app = Start-Process $exe -PassThru
+          Start-Sleep 10
+          if ($app.HasExited) { throw 'A versão nova não abriu.' }
+          Stop-Process -Name VOID -Force
+          exit 0
