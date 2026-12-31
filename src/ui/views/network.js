@@ -4,9 +4,8 @@ import { state, onRender } from '../state.js';
 import { prefs, setPref } from '../prefs.js';
 import { RTC } from '../net/broker.js';
 import { lookAtNetwork } from '../net/paths.js';
-import { reportLines } from '../net/report.js';
-import { healthLines } from '../net/health.js';
-import { reachable } from '../net/friends.js';
+import '../net/report/moments.js';
+import { gather, write } from '../net/report/write.js';
 
 const WORDS = {
   easy: ['Boa', 'Sua internet aceita ligação direta. Se um amigo não conseguir entrar, veja o resultado no PC dele.'],
@@ -16,6 +15,7 @@ const WORDS = {
 const HELPED = ' O roteador abriu um caminho para o VOID, o que ajuda bastante.';
 
 let looking = null, looked = false; // the check going on, if any
+let found = {};                      // what the latest one found
 const look = () => (looking ??= check().finally(() => { looking = null; }));
 async function check() {
   looked = true;
@@ -23,7 +23,9 @@ async function check() {
   $('n-result').textContent = 'Testando…';
   $('n-hint').textContent = '';
   try {
-    const { kind, router } = await lookAtNetwork(RTC.iceServers);
+    found = {};
+    found = await lookAtNetwork(RTC.iceServers);
+    const { kind, router } = found;
     const [word, hint] = WORDS[kind];
     $('n-result').textContent = word;
     $('n-hint').textContent = hint + (router ? HELPED : '');
@@ -40,12 +42,8 @@ async function copyReport() {
   button.textContent = 'Medindo…';
   try {
     await (looked ? looking : look());
-    const lines = reportLines();
-    await window.desktop.copy([
-      `VOID ${await window.desktop.version()}, ${new Date().toLocaleString('pt-BR')}`, '', 'DESEMPENHO', ...await healthLines(), '', 'CONEXÃO',
-      `Internet: ${$('n-result').textContent}. ${$('n-hint').textContent}`, `Servidor que apresenta: ${reachable() ? 'ligado' : 'sem resposta'}`,
-      'Tentativas:', ...(lines.length ? lines : ['nenhuma ainda']),
-    ].join('\n'));
+    const facts = await gather(found);
+    await window.desktop.copy(write(facts, { version: await window.desktop.version(), words: `${$('n-result').textContent}. ${$('n-hint').textContent}` }));
     button.textContent = 'Copiado';
   } catch (e) { console.warn('report', e); button.textContent = 'Não consegui copiar'; }
   button.disabled = false;

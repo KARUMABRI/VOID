@@ -7,7 +7,7 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const OUT = process.env.VOID_SHOTS || path.join(os.tmpdir(), 'void-test');
-const MODULES = ['net/attachments.js', 'state.js', 'prefs.js', 'entrances.js', 'net/clips.js', 'net/broker.js', 'net/contact.js', 'net/paths.js', 'net/report.js', 'net/health.js', 'net/pass.js', 'net/proof.js', 'net/room.js', 'net/door.js', 'net/open-room.js', 'net/stream.js', 'net/files.js', 'net/speaker.js', 'net/voice.js', 'net/music.js', 'net/songs.js', 'net/youtube.js', 'net/lyrics.js', 'net/friends.js', 'net/group-data.js', 'net/groups.js', 'net/profile.js', 'net/identity.js', 'net/private.js', 'net/status.js', 'net/react.js', 'net/replay.js', 'views/replay.js', 'net/hours.js', 'views/sounds.js', 'views/ambient.js', 'views/falling.js'];
+const MODULES = ['net/attachments.js', 'state.js', 'prefs.js', 'entrances.js', 'net/clips.js', 'net/broker.js', 'net/contact.js', 'net/paths.js', 'net/report/journal.js', 'net/report/sampler.js', 'net/report/findings.js', 'net/report/write.js', 'net/pass.js', 'net/proof.js', 'net/room.js', 'net/door.js', 'net/open-room.js', 'net/stream.js', 'net/files.js', 'net/speaker.js', 'net/voice.js', 'net/music.js', 'net/songs.js', 'net/youtube.js', 'net/lyrics.js', 'net/friends.js', 'net/group-data.js', 'net/groups.js', 'net/profile.js', 'net/identity.js', 'net/private.js', 'net/status.js', 'net/react.js', 'net/replay.js', 'views/replay.js', 'net/hours.js', 'views/sounds.js', 'views/ambient.js', 'views/falling.js'];
 const PRETEND_MIC = '--use-fake-device-for-media-stream'; // never the real one
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const opened = [];

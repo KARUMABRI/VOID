@@ -1,0 +1,30 @@
+/* ---------- movement ---------- */
+@keyframes turn { to { --turn: 360deg; } }
+@keyframes spin { to { rotate: 1turn; } }
+@keyframes appear { from { opacity: 0; transform: scale(1.06); filter: blur(18px); } }
+@keyframes page-in { from { opacity: 0; transform: translateY(10px) scale(.992); filter: blur(8px); } }
+.appear { animation: appear .6s var(--glide) both; }
+::view-transition-group(*) { animation-duration: .45s; animation-timing-function: var(--glide); }
+::view-transition-old(*), ::view-transition-new(*) { animation-duration: .24s; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .18s; }
+.turning ::view-transition-new(views) { animation: page-in .4s var(--glide) both; }
+.turning ::view-transition-old(views) { animation: none; opacity: 0; }
+.turning #views { view-transition-name: views; }
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after, ::backdrop { animation-duration: .01ms !important; animation-delay: 0s !important; transition-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+.calm, .calm *, .calm ::before, .calm ::after, .calm ::backdrop { animation-duration: .01ms !important; animation-delay: 0s !important; transition-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+@media (prefers-reduced-transparency: reduce) { :root { --glass: oklch(.34 calc(.033 * var(--s)) var(--h)); --blur: none; --mist: none; } #toolbar::before { backdrop-filter: none; background: var(--bg); } dialog, .menu { background: oklch(.28 calc(.024 * var(--s)) var(--h)); } }
+.clear { --glass: oklch(.34 calc(.033 * var(--s)) var(--h)); --blur: none; --mist: none; }
+.clear #toolbar::before { backdrop-filter: none; background: var(--bg); }
+.clear[data-background=banner] #toolbar::before { display: none; }
+.clear dialog, .clear .menu { background: oklch(.28 calc(.024 * var(--s)) var(--h)); }
+
+#s-blur-now { min-width: 74px; text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; }
+.setting span:has(> small) { display: grid; }
+.setting span > small { color: var(--dim); font-size: 12.5px; }
+#ambient { position: absolute; inset: -46px; width: calc(100% + 92px); height: calc(100% + 92px); pointer-events: none; opacity: 0; filter: blur(26px) saturate(1.6) brightness(1.12); transition: opacity .6s; }
+.ambient > #ambient { opacity: .8; }
+.ambient > .tile { background: #0000; }
+.ambient > .tile:not(:has(> video:not([hidden]))):not(.youtube) { background: #000; }
+

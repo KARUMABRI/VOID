@@ -17,6 +17,7 @@ const tweak = ({ bitrate, stereo }) => (sdp) => sdp.replace(/(a=fmtp:\d+ [^\r\n]
    A longer buffer was measured too, and only added delay. */
 export function soundLine(c, name, id, { track = null, safe = false, onTrack = () => {}, onLost }) {
   const link = new Link(id, {
+    what: `${name === 'voice' ? 'voz com a' : 'música com a'} pessoa ${c.key + 1}`,
     tweakLocal: tweak(KINDS[name]),
     canRepair: () => true,
     sendSdp: (type, sdp) => c.send({ t: `${name}-${type}`, id, sdp }),

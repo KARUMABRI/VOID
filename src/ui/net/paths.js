@@ -53,6 +53,8 @@ window.RTCPeerConnection = Connection;
    'blocked' it doesn't let this kind of connection out at all */
 export async function lookAtNetwork(iceServers) {
   const pc = new Native({ iceServers });
+  const started = performance.now(), networks = new Set();
+  let v6 = false; // whether an IPv6 address opens to the world
   const doors = new Map(); // port here -> ports seen from outside
   try {
     pc.createDataChannel('');
@@ -60,6 +62,7 @@ export async function lookAtNetwork(iceServers) {
       setTimeout(resolve, 6000);
       pc.onicecandidate = ({ candidate: c }) => {
         if (!c) { resolve(); return; }
+        if (c.type === 'host') { if (c.address?.includes(':')) v6 ||= /^[23]/.test(c.address); else networks.add(c.address); }
         if (c.type !== 'srflx') return;
         const from = `${c.relatedAddress}:${c.relatedPort}`;
         doors.set(from, (doors.get(from) ?? new Set()).add(`${c.address}:${c.port}`));
@@ -68,7 +71,8 @@ export async function lookAtNetwork(iceServers) {
     await pc.setLocalDescription(await pc.createOffer());
     await done;
   } finally { pc.close(); }
+  const took = (performance.now() - started) / 1000;
   const router = prefs.router ? await window.desktop.lookForPath() : null;
   const kind = !doors.size ? 'blocked' : [...doors.values()].some((d) => d.size > 1) ? 'hard' : 'easy';
-  return { kind, router: !!router };
+  return { kind, router: !!router, v6, networks: networks.size, took };
 }

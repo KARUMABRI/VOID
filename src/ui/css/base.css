@@ -1,0 +1,70 @@
+/* Inspired by macOS: a floating glass sidebar, capsule controls and grouped
+   lists. --h and --s are the hue and strength chosen in the settings. */
+@property --fold { syntax: "<number>"; inherits: true; initial-value: 0; } /* 0: the banner of a group is whole, 1: just a strip */
+@property --turn { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@font-face { font-family: Inter; src: url(../fonts/inter.woff2) format("woff2"); font-weight: 100 900; }
+:root { color-scheme: dark; }
+:root, .swatches label {
+  --bg: oklch(.198 calc(.016 * var(--s)) var(--h)); --group: oklch(.261 calc(.021 * var(--s)) var(--h)); --solid: oklch(.308 calc(.025 * var(--s)) var(--h)); --line: #ffffff14;
+  --fill: #ffffff17; --fill-hover: #ffffff26; --field: #0000003d;
+  --text: oklch(.969 calc(.011 * var(--s)) var(--h)); --dim: oklch(.741 calc(.028 * var(--s)) var(--h)); --accent: oklch(.559 calc(.092 * var(--s)) var(--h)); --accent-hover: oklch(.608 calc(.096 * var(--s)) var(--h)); --tint: oklch(.816 calc(.099 * var(--s)) var(--h));
+  --live: #d93a30; --live-hover: #e85046; --good: #4cd264; --fair: #f2c14b;
+  --glass: oklch(.34 calc(.033 * var(--s)) var(--h) / calc(.86 - .24 * var(--b))); --sheet: oklch(.28 calc(.024 * var(--s)) var(--h) / calc(.97 - .19 * var(--b)));
+  --blur: blur(calc(46px * var(--b))) saturate(calc(1 + .8 * var(--b))) brightness(calc(1 + .06 * var(--b))); --mist: blur(calc(13px * var(--b)));
+  --edge: inset 0 0 0 .5px #ffffff26, inset 0 1px 0 #ffffff14;
+}
+:root {
+  --h: 121; --s: 1; --b: 1; --side: 236px; /* --b: how strong the blur is, 0 to 2 */
+  --spring: linear(0, .009, .035 2.1%, .141 4.4%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1);
+  --glide: cubic-bezier(.32, .72, 0, 1);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; height: 100vh; overflow: hidden; color: var(--text); background: radial-gradient(80% 90% at 0 0, oklch(.421 calc(.062 * var(--s)) var(--h)), oklch(.303 calc(.039 * var(--s)) var(--h)) 38%, transparent 78%), var(--bg); font: 14px/1.45 Inter, "Segoe UI Variable Text", "Segoe UI", sans-serif; letter-spacing: -.006em; display: grid; grid-template-columns: var(--side) minmax(0, 1fr); transition: grid-template-columns .45s var(--glide); }
+body[data-background=plain] { background: var(--bg); }
+body.slim { --side: 76px; }
+#backdrop { position: fixed; z-index: -1; inset: 0; width: 100%; height: 100%; opacity: .42; display: none; }
+#falling { position: fixed; z-index: 0; pointer-events: none; }
+[data-background=banner] { background: var(--bg) !important; }
+[data-background=banner] #backdrop { display: block; }
+h1, h2, h3 { line-height: 1.15; margin: 0; text-wrap: balance; letter-spacing: -.022em; }
+h1 { font-size: 30px; font-weight: 700; }
+h2 { font-size: 17px; font-weight: 600; letter-spacing: -.014em; }
+p { margin: 0; }
+ul { list-style: none; margin: 0; padding: 0; }
+code { font: 13px Consolas, monospace; letter-spacing: .02em; }
+.hint, [role=status] { color: var(--dim); }
+.icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- controls ---------- */
+button, input, select, textarea { font: inherit; letter-spacing: inherit; color: inherit; border: 0; }
+button { background: var(--fill); border-radius: 999px; padding: 8px 16px; font-weight: 500; cursor: pointer; transition: background-color .18s, color .18s, opacity .18s, scale .4s var(--spring); }
+button:hover:not(:disabled) { background: var(--fill-hover); }
+button:active:not(:disabled) { scale: .96; transition-duration: .18s, .18s, .18s, .08s; }
+button:disabled { opacity: .4; cursor: default; }
+input, select, textarea { background: var(--field); border-radius: 11px; padding: 9px 13px; box-shadow: inset 0 0 0 .5px #ffffff2b; transition: box-shadow .2s; }
+select { background: var(--solid); }
+input:focus, textarea:focus { outline: none; box-shadow: inset 0 0 0 1px var(--tint), 0 0 0 3.5px oklch(.816 calc(.099 * var(--s)) var(--h) / .25); }
+::placeholder { color: oklch(.656 calc(.028 * var(--s)) var(--h)); }
+::selection { background: oklch(.559 calc(.092 * var(--s)) var(--h) / .67); }
+:focus-visible { outline: 3px solid oklch(.816 calc(.099 * var(--s)) var(--h) / .6); outline-offset: 1px; }
+.primary { background: var(--accent); color: #fff; font-weight: 600; }
+.primary:hover:not(:disabled) { background: var(--accent-hover); }
+.primary.live, .danger { background: var(--live); color: #fff; font-weight: 600; }
+.primary.live:hover:not(:disabled), .danger:hover:not(:disabled) { background: var(--live-hover); }
+label { display: grid; gap: 7px; font-weight: 500; }
+label > *, .joined > * { font-weight: 400; }
+.inline { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--dim); white-space: nowrap; }
+.joined { display: flex; gap: 8px; }
+.joined input { flex: 1; min-width: 0; }
+.joined button { font-weight: 600; }
+.icon-button { padding: 0; width: 34px; height: 34px; display: grid; place-items: center; }
+input[type=range] { appearance: none; height: 4px; padding: 0; border-radius: 2px; background: #ffffff59; box-shadow: none; cursor: pointer; }
+input[type=range]::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px #0008; }
+input.switch { appearance: none; flex: none; width: 44px; height: 26px; padding: 0; margin: 0; border-radius: 13px; background: #ffffff2e; box-shadow: none; position: relative; cursor: pointer; transition: background-color .25s; }
+input.switch::before { content: ""; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 11px; background: #fff; box-shadow: 0 2px 5px #0006; transition: translate .4s var(--spring), width .2s; }
+input.switch:checked { background: var(--accent-hover); }
+input.switch:checked::before { translate: 18px 0; }
+input.switch:active::before { width: 26px; }
+input.switch:checked:active::before { translate: 14px 0; }
+

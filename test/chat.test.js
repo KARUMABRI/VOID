@@ -70,4 +70,11 @@ scenario('conversas', async ({ step, open }) => {
     const n = [await a.ev(`${P}.messages.length`), await b.ev(`${P}.messages.length`), await a.ev(`${P}.cleared`)];
     assert(await a.ev(`!${P}.messages.length`) && await b.ev(`${P}.messages.length === 3`), `came back or vanished there: ${n}`);
   });
+  await step('texto longo colado, como o relatório, vai inteiro em um arquivo', async () => {
+    const paste = (text) => b.ev(`(() => { const d = new DataTransfer(); d.setData('text/plain', ${JSON.stringify(text)}); return $('g-text').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, cancelable: true })); })()`);
+    await b.click('#rail-groups button'); assert(await paste('curto') && await b.ev("$('g-staged').hidden"), 'a short text became a file');
+    const text = `VOID 2.6.1\n${'linha com acentuação\n'.repeat(200)}fim`; assert(!await paste(text), 'the long one was cut');
+    await b.until("$('g-staged').innerText.includes('relatorio-void.txt')"); await b.ev("$('g-form').requestSubmit()");
+    await a.until(`${G}.messages.some((m) => m.file?.name === 'relatorio-void.txt' && m.file.size === ${Buffer.byteLength(text.replace(/\n/g, '\r\n'))})`);
+  });
 });

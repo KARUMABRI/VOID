@@ -1,0 +1,33 @@
+/* ---------- the Liquid Glass theme: clear panes that let the colours behind through, with light caught on their edges ---------- */
+.glass {
+  --bg: #10131f; --text: #fff; --dim: #ffffffb8; --tint: #a9d3ff; --line: #ffffff24;
+  --accent: #2f86f6; --accent-hover: #4b99ff; --group: #ffffff14; --fill: #ffffff1c; --fill-hover: #ffffff30; --field: #00000038;
+  --solid: #2b3040;
+  --glass: oklch(.36 .03 262 / max(.16, .82 - .54 * var(--b))); --sheet: oklch(.27 .03 262 / max(.42, .95 - .43 * var(--b)));
+  --blur: blur(calc(26px * var(--b))) saturate(calc(1 + .35 * var(--b))) brightness(calc(1 + .1 * var(--b)));
+  /* A bright rim where the light comes in, a fainter one where it leaves, and a soft glow inside. */
+  --rim: inset 1px 1px 1px -.4px #ffffffa6, inset -1px -1px 1px -.4px #ffffff5c, inset 0 0 0 .5px #ffffff26;
+  --edge: var(--rim), inset 0 0 18px #ffffff12;
+}
+body.glass { background:
+  radial-gradient(46% 58% at 4% 6%, #3f7cf4cc, transparent), radial-gradient(40% 52% at 34% 92%, #1fb5a6a6, transparent), radial-gradient(46% 60% at 96% 12%, #a04df0b3, transparent), radial-gradient(48% 56% at 88% 96%, #f0688599, transparent), var(--bg); }
+body.glass[data-background=plain] { background: linear-gradient(150deg, #262d42, #131622); }
+.glass #backdrop { opacity: .75; }
+
+.glass #tabs::before { background: #ffffff2b; box-shadow: var(--rim), 0 4px 14px #0003; }
+.glass #tabs button[aria-current] .icon { color: #fff; }
+.glass #rail-voice button:not(.pick) { background: #ffffff17; }
+.glass #rail-voice > button, .glass #rail-voice .split { border-radius: 12px; box-shadow: var(--rim); }
+.glass #rail-voice button[aria-pressed=true] { background: color-mix(in oklab, var(--live) 46%, transparent); }
+.glass #rail-friends button::after { border-color: #3a4563; }
+.glass .primary:not(.live) { background: linear-gradient(#5aa5ffd9, #2478f0d9); box-shadow: var(--rim), 0 4px 16px #1c6cff4d; }
+.glass .primary:not(.live):hover:not(:disabled) { background: linear-gradient(#72b3ffe6, #3385f7e6); }
+.glass :is(.bar-top, .bar-bottom, .setting, .joined, dialog) button:not(.primary, .danger, .icon-button, .pick) { box-shadow: var(--rim); }
+.glass .icon-button:not(#toolbar *, #rail *, .tools *) { box-shadow: var(--rim); }
+.glass input.switch { box-shadow: inset 0 1px 3px #0005, inset 0 0 0 .5px #ffffff33; }
+.glass input.switch::before, .glass input[type=range]::-webkit-slider-thumb { background: linear-gradient(#fff, #e4ebf7); }
+.glass .tile { box-shadow: 0 14px 44px #0006; }
+
+/* Its sample among the colours. */
+.swatches label[data-theme=glass] > span::before { background: radial-gradient(circle at 25% 20%, #6aa8ff, transparent 60%), radial-gradient(circle at 85% 25%, #b46bf5, transparent 60%), radial-gradient(circle at 70% 95%, #f0688f, transparent 60%), #1fb5a6; }
+@media (prefers-reduced-transparency: reduce) { .glass { --glass: #2b3145; --sheet: #232838; --blur: none; } }

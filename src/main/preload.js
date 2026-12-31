@@ -40,6 +40,7 @@ contextBridge.exposeInMainWorld('desktop', {
   clipKey: (key) => ipcRenderer.invoke('clip-key', key),
   onClipKey: (fn) => ipcRenderer.on('clip-key', () => fn()),
   usage: () => ipcRenderer.invoke('usage'),
+  watchUsage: (on) => ipcRenderer.invoke('usage-watch', on),
   busy: (on) => ipcRenderer.invoke('busy', on),
   settled: (on) => ipcRenderer.invoke('settled', on),
   version: () => ipcRenderer.invoke('version'),

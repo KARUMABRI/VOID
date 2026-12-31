@@ -2,6 +2,7 @@
    sharer; the viewer asks ("watch") and asks again if the picture is lost. */
 import { state, changed } from '../state.js';
 import { Link } from './link.js';
+import { readStats } from './stats.js';
 import { openPcm } from './pcm.js';
 import { members, handle, whenJoined, whenGone } from './contact.js';
 import { beforeLeaving } from './room.js';
@@ -47,7 +48,7 @@ export async function startShare({ id, label, quality, sound }) {
     stopAudio();
     throw e;
   }
-  state.share = { stream, quality, label };
+  state.share = { stream, quality, label, height, fps, sound, whole: id.startsWith('screen:') };
   window.desktop.sharing(true);
   members.broadcast({ t: 'live', label });
   changed();
@@ -73,6 +74,7 @@ const startSharp = (kbps) => (sdp) => sdp.replace(/(a=fmtp:\d+ [^\r\n]*profile-l
 // side: 'out' when I am the one sharing. The names match older versions.
 function openLink(c, side, id, options) {
   return new Link(id, {
+    what: side === 'out' ? `tela para a pessoa ${c.key + 1}` : `tela da pessoa ${c.key + 1}`,
     tweakLocal: stereo,
     canRepair: () => c.version >= 2,
     sendSdp: (type, sdp) => c.send({ t: type, id, sdp }),
@@ -89,7 +91,7 @@ function closeIn(c) {
 
 async function sendTo(c) {
   closeOut(c);
-  const { stream, quality } = state.share;
+  const { stream, quality, fps } = state.share;
   const bitrate = BITRATE[quality];
   const link = c.out = openLink(c, 'out', crypto.randomUUID(), {
     tweakAnswer: startSharp(Math.min(4000, Math.round(bitrate / 3000))),
@@ -98,7 +100,7 @@ async function sendTo(c) {
   const [video] = stream.getVideoTracks(), [audio] = stream.getAudioTracks();
   const sender = link.pc.addTransceiver(video, {
     direction: 'sendonly', streams: [stream],
-    sendEncodings: [{ maxBitrate: bitrate, maxFramerate: Number(quality.split('-')[1]) }],
+    sendEncodings: [{ maxBitrate: bitrate, maxFramerate: fps }],
   });
   // H.264 first: most graphics cards encode it, which keeps games smooth.
   const { codecs } = RTCRtpSender.getCapabilities('video');
@@ -206,17 +208,15 @@ beforeLeaving(() => { stopShare(); missed.clear(); });
 
 async function measure(c) {
   const link = c.in;
-  const report = [...(await link.pc.getStats()).values()];
+  const { find, route } = await readStats(link.pc);
   if (c.in !== link) return;
-  const video = report.find((s) => s.type === 'inbound-rtp' && s.kind === 'video');
-  const transport = report.find((s) => s.type === 'transport');
-  const route = report.find((s) => s.id === transport?.selectedCandidatePairId);
+  const video = find('inbound-rtp', 'video');
   if (!video || !route) return;
   const before = link.counted ?? { lost: 0, received: 0 };
   link.counted = { lost: video.packetsLost, received: video.packetsReceived };
   const lost = Math.max(0, video.packetsLost - before.lost);
   const loss = lost / Math.max(1, lost + video.packetsReceived - before.received);
-  const ping = Math.round((route.currentRoundTripTime || 0) * 1000);
+  const ping = Math.round(route.ping);
   c.stats = {
     height: video.frameHeight || 0, fps: Math.round(video.framesPerSecond || 0), ping,
     grade: loss > 0.05 || ping > 250 ? 'bad' : loss > 0.01 || ping > 120 ? 'fair' : 'good',

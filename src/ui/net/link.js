@@ -1,13 +1,15 @@
 /* One direct RTCPeerConnection, for a video or a file. When the network
    hiccups it repairs itself in place (ICE restart) instead of starting over. */
 import { RTC } from './broker.js';
+import { note } from './report/journal.js';
 
 const HICCUP = 2000;       // short dropouts heal alone
 const REPAIR_EVERY = 5000;
 const REPAIRS = 4;
 
 export class Link {
-  /* sendSdp(type, sdp), sendIce(candidate): how to reach the other side
+  /* what: what it is for, in the report
+     sendSdp(type, sdp), sendIce(candidate): how to reach the other side
      canRepair(): whether the other side understands a repair
      onChange(), onLost(): connection news
      tweakLocal(sdp), tweakAnswer(sdp): optional edits */
@@ -29,7 +31,11 @@ export class Link {
   #stateChanged() {
     clearTimeout(this.timer);
     const s = this.pc.connectionState;
-    if (s === 'connected') { this.repairs = 0; this.wasConnected = true; }
+    if (s === 'connected') {
+      if (this.repairs) note(`${this.what}: ligação consertada`, 'repair');
+      this.repairs = 0;
+      this.wasConnected = true;
+    }
     else if (s === 'disconnected') this.timer = setTimeout(() => this.repair(), HICCUP);
     else if (s === 'failed') this.repair();
     this.onChange();
@@ -46,6 +52,7 @@ export class Link {
 
   #lose() {
     if (this.closed) return;
+    note(`${this.what}: ligação perdida`);
     this.close();
     this.onLost();
   }

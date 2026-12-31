@@ -40,7 +40,7 @@ export async function enterVoice({ along = false, muted = false, deaf = false } 
   const wanted = entering;
   entering = null;
   if (!state.room || state.room !== wanted) { mic.close(); changed(); return; }
-  state.voice = { mic, muted, deaf, talking: false };
+  state.voice = { mic, muted, deaf, talking: false, loudest: 0 };
   mic.track.enabled = !silent();
   members.broadcast(myState({ along }));
   for (const c of members.values()) call(c);
@@ -181,7 +181,9 @@ setInterval(() => {
   const now = performance.now();
   let news = false;
   const mark = (who, talking) => { if (who.talking !== talking) { who.talking = talking; news = true; } };
-  mark(voice, !silent() && isLoud(voice, voice.mic.level(), now));
+  const level = silent() ? 0 : voice.mic.level();
+  voice.loudest = Math.max(voice.loudest, level); // for the report
+  mark(voice, !silent() && isLoud(voice, level, now));
   for (const c of members.values()) {
     if (!c.talk) continue;
     const [source] = c.talk.pc.getReceivers()[0]?.getSynchronizationSources() ?? [];

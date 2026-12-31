@@ -1,7 +1,7 @@
 /* The PeerJS broker only introduces PCs to each other. Everything after that is
    encrypted and goes straight between them. */
 import './paths.js';
-import { follow, forget } from './report.js';
+import { follow, forget } from './report/journal.js';
 
 export const RTC = {
   iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }],
@@ -93,7 +93,7 @@ export function dial(peer, id, setup, { what, onBlocked = () => {}, onMissing = 
     },
   });
   conn.on('open', () => { for (const other of [...others]) { other.stop(); other.close(); } });
-  conn.stop = () => { finish('outra tentativa ligou antes'); end(); };
+  conn.stop = () => { finish('outra tentativa ligou antes', 'dropped'); end(); };
   setup(conn);
 }
 

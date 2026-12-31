@@ -13,6 +13,7 @@ function apply() {
   root.setProperty('--s', strength);
   root.setProperty('--b', prefs.blur);
   document.body.dataset.background = prefs.background;
+  document.body.classList.toggle('glass', prefs.theme === 'glass');
   document.body.classList.toggle('clear', !prefs.blur);
   document.body.classList.toggle('calm', !prefs.motion);
   window.desktop.zoom(prefs.size / 100);
@@ -55,6 +56,7 @@ function choices(id, key, options, look = () => {}) {
 choices('s-theme', 'theme', [...Object.entries(THEMES).map(([id, { name }]) => [id, name]), ['own', 'Sua cor']], (node, id) => {
   const theme = THEMES[id];
   if (!theme) { node.classList.add('own'); return; }
+  node.dataset.theme = id;
   node.style.setProperty('--h', theme.hue);
   node.style.setProperty('--s', theme.strength);
 });

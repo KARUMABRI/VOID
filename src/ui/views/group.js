@@ -5,7 +5,7 @@ import { play, syncList } from '../motion.js';
 import { isHere as seen, shownFriend } from '../net/status.js';
 import { identity } from '../net/identity.js';
 import { SEATS } from '../net/room.js';
-import { groups, chatOf, isIn, isOwner, peopleOf, personIn, roomOf, say, roomTicket, onGroupNews } from '../net/groups.js';
+import { groups, chatOf, isOwner, peopleOf, personIn, roomOf, say, roomTicket, onGroupNews } from '../net/groups.js';
 import { clipUrl } from '../net/clips.js';
 import { friends, isFriend } from '../net/friends.js';
 import { privateWith, inOrder, wipe, waiting } from '../net/private.js';

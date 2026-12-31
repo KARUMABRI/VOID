@@ -2,7 +2,7 @@
 import { $, el, icon, sizeText } from '../util.js';
 import { state, changed, onRender } from '../state.js';
 import { chatOf } from '../net/groups.js';
-import { isPhoto } from '../net/group-data.js';
+import { isPhoto, TEXT } from '../net/group-data.js';
 import { share, get, show, whereIs, pictureUrl } from '../net/attachments.js';
 import { toast, VOID } from './toasts.js';
 
@@ -108,7 +108,14 @@ onRender(() => { if (staged.length && !sending && stagedIn !== state.group) unst
 
 $('g-clip').onclick = () => $('g-file').click();
 $('g-file').onchange = () => { const files = [...$('g-file').files]; $('g-file').value = ''; if (files.length) stage(files); };
-$('g-text').onpaste = (e) => { if (e.clipboardData.files.length) { e.preventDefault(); stage(e.clipboardData.files); } };
+// A text too long for a message, like the report in the settings, goes as a file, whole.
+$('g-text').onpaste = (e) => {
+  const { files } = e.clipboardData, text = e.clipboardData.getData('text/plain'), box = e.target;
+  const long = !files.length && box.value.length - (box.selectionEnd - box.selectionStart) + text.length > TEXT;
+  if (!files.length && !long) return;
+  e.preventDefault();
+  stage(long ? [new File([text.replace(/\r?\n/g, '\r\n')], /^VOID \d/.test(text) ? 'relatorio-void.txt' : 'texto.txt', { type: 'text/plain' })] : files);
+};
 const page = $('view-group');
 page.ondragover = (e) => { if (!e.dataTransfer.types.includes('Files')) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; };
 page.ondrop = (e) => { if (!e.dataTransfer.files.length || !chatOf(state.group)) return; e.preventDefault(); e.stopPropagation(); stage(e.dataTransfer.files); };

@@ -20,6 +20,8 @@ export async function openMic(onLost = () => {}) {
   const out = new MediaStreamAudioDestinationNode(ctx, { channelCount: 1 });
   const meter = new AnalyserNode(ctx, { fftSize: 1024 });
   const wave = new Float32Array(meter.fftSize);
+  const loudness = (from) => { from.getFloatTimeDomainData(wave); return Math.sqrt(wave.reduce((sum, v) => sum + v * v, 0) / wave.length); };
+  const raw = new AnalyserNode(ctx, { fftSize: 1024 }); // before the cleaning: even a quiet room is not zero
   let [track] = out.stream.getAudioTracks(), stream = null, problem = null, noise = prefs.noise;
   try {
     let clean = null;
@@ -41,6 +43,7 @@ export async function openMic(onLost = () => {}) {
     if (clean) source.connect(clean).connect(out);
     else [track] = stream.getAudioTracks();
     (clean ?? source).connect(meter);
+    source.connect(raw);
     stream.getAudioTracks()[0].onended = onLost; // unplugged
   } catch (e) {
     console.warn('microphone', e.name);
@@ -49,10 +52,8 @@ export async function openMic(onLost = () => {}) {
   track.contentHint = 'speech';
   return {
     track, problem, noise, name: stream?.getAudioTracks()[0].label ?? '',
-    level() { // 0 to 1
-      meter.getFloatTimeDomainData(wave);
-      return Math.sqrt(wave.reduce((sum, v) => sum + v * v, 0) / wave.length);
-    },
+    level: () => loudness(meter), // 0 to 1
+    rawLevel: () => loudness(raw),
     close() {
       stream?.getTracks().forEach((t) => { t.onended = null; t.stop(); });
       track.stop();
