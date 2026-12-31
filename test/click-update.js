@@ -1,7 +1,8 @@
 // Used on GitHub: clicks the update button of an open VOID once it is ready.
 // node test/click-update.js <debugging port> [seconds to wait]
 const [port, seconds = 60] = process.argv.slice(2).map(Number);
-const CLICK = "(() => { const b = document.getElementById('update'); if (b.className !== 'ready') return b.className; b.click(); return 'clicou'; })()";
+// The app closes at once, so it answers before clicking.
+const CLICK = "(() => { const b = document.getElementById('update'); if (b.className !== 'ready') return b.className; setTimeout(() => b.click(), 300); return 'clicou'; })()";
 (async () => {
   let state = 'sem janela';
   for (const end = Date.now() + seconds * 1000; Date.now() < end; await new Promise((r) => setTimeout(r, 1000))) {
