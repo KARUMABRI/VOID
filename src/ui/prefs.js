@@ -16,7 +16,7 @@ const VALID = {
   theme: (v) => v === 'own' || Object.hasOwn(THEMES, v), hue: between(0, 360), strength: between(0, 1.6),
   background: oneOf('glow', 'plain', 'banner'), falling: oneOf('off', 'light', 'water', 'snow'), blur: isSwitch, motion: isSwitch, size: oneOf(90, 100, 110, 125),
   approve: oneOf('all', 'strangers', 'none'), autoplay: oneOf('always', 'hover', 'never'), pauseAway: isSwitch, router: isSwitch,
-  asks: isSwitch, storage: oneOf(0, 500, 1000, 2000, 5000, 10000, 20000, 50000), mic: isId, speaker: isId, noise: oneOf('off', 'normal', 'strong'), echo: isSwitch, gain: isSwitch, autoVoice: isSwitch, entrances: isSwitch, muteKey: (v) => Object.hasOwn(MUTE_KEYS, v),
+  asks: isSwitch, lyrics: isSwitch, storage: oneOf(0, 500, 1000, 2000, 5000, 10000, 20000, 50000), mic: isId, speaker: isId, noise: oneOf('off', 'normal', 'strong'), echo: isSwitch, gain: isSwitch, autoVoice: isSwitch, entrances: isSwitch, muteKey: (v) => Object.hasOwn(MUTE_KEYS, v),
 };
 
 const DEFAULTS = {
@@ -24,6 +24,7 @@ const DEFAULTS = {
   approve: 'all', // who waits for my answer before coming into my room
   autoplay: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'hover' : 'always', pauseAway: true, router: true,
   asks: true, // others may add songs when my Spotify plays in the call
+  lyrics: true,
   storage: 0, // MB for the photos and files of the groups, 0 for no limit
   mic: '', speaker: '', noise: 'strong', echo: true, gain: true, autoVoice: true, entrances: true, muteKey: '',
 };

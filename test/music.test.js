@@ -44,6 +44,10 @@ scenario('música', async ({ step, open }) => {
   const [a, b] = await Promise.all([9621, 9622].map((port, i) => open('AB'[i], port, { voice: true, flags })));
   await joinRoom(b, 'Beto', await createRoom(a, 'Ana'));
   await Promise.all([a, b].map((x) => x.until(linked(1))));
+  // Our own words in place of LRCLIB's site, and titles in place of Spotify's.
+  const made = ['Linha um do teste', 'Linha dois do teste, bem mais comprida, para ver como ela fica quando não cabe em uma linha só', 'Linha três', 'Linha quatro'];
+  const words = JSON.stringify({ syncedLyrics: made.map((w, i) => `[00:0${i * 2}.00] ${w}`).join('\n') });
+  for (const x of [a, b]) await x.ev(`window.asked = [], window.fetch = async (u) => { u = String(u); if (!u.includes('lrclib')) return new Response(JSON.stringify({ title: 'Música ' + decodeURIComponent(u).slice(-4) })); asked.push(u); return new Response(${JSON.stringify(words)}); }, undefined`);
   await step('com o Spotify fechado, pede para abrir', async () => {
     await a.click('#music');
     await a.until("$('people').innerText.includes('Abra o Spotify')");
@@ -71,7 +75,6 @@ scenario('música', async ({ step, open }) => {
   await step('quem está na voz adiciona, e toca a seguir', async () => {
     const id = (end) => 'A'.repeat(18) + end, add = (x, text) => x.ev(`(() => { const f = document.querySelector('#m-queue form'); f.querySelector('input').value = '${text}'; f.requestSubmit(); })()`);
     const note = (x, words) => x.until(`document.querySelector('#m-queue [role=status]').textContent.includes('${words}')`);
-    for (const x of [a, b]) await x.ev("window.fetch = async (u) => { window.asked = String(u); return new Response(JSON.stringify({ title: 'Música ' + decodeURIComponent(u).slice(-4) })); }, undefined"); // Spotify's site
     assert(await b.ev(`[T.readSong('https://open.spotify.com/intl-pt/track/${id('aaaa')}?si=1'), T.readSong('spotify:track:${id('aaaa')}')].every((x) => x === '${id('aaaa')}') && ['https://open.spotify.com.outro.com/track/${id('aaaa')}', 'https://open.spotify.com/playlist/${id('aaaa')}', 'javascript:1', '${id('aaaa')}'].every((x) => T.readSong(x) === null)`), 'misread a link');
     await b.click('#people li:last-child button'); await add(b, 'https://exemplo.com/x'); await note(b, 'não é o link');
     for (const end of ['aaaa', 'bbbb']) { await add(b, `https://open.spotify.com/track/${id(end)}`); await a.until(`T.songs.list().some((s) => s.title === 'Música ${end}')`); }
@@ -85,6 +88,21 @@ scenario('música', async ({ step, open }) => {
     assert(await a.ev('!T.songs.list().length'), 'took one it should not');
     await a.ev("document.querySelector('#m-queue .switch').click()"); await b.ev("$('music-menu').hidePopover()");
     return `esperou ${(waited / 1000).toFixed(1)} s a anterior acabar`;
+  });
+  await step('a letra acompanha a música, para todos, ao lado de Sair da voz', async () => {
+    await a.click('#m-after'); await a.until("$('people').innerText.includes('faixa')");
+    const seen = (x) => x.ev("$('lyrics').hidden ? '' : $('lyrics').firstChild.textContent");
+    for (const x of [a, b]) await x.until("!$('lyrics').hidden", 12000);
+    const got = new Set(); let together = 0, apart = 0;
+    for (const end = Date.now() + 9000; Date.now() < end; await sleep(150)) { const [p, q] = await Promise.all([a, b].map(seen)); got.add(q); if (p === q) together++; else apart++; }
+    assert(made.every((w) => got.has(w)) && together > apart * 4, `saw ${[...got].join(' / ')}; ${together} together, ${apart} apart`);
+    assert(await b.ev("asked.length && asked.every((u) => u.startsWith('https://lrclib.net/api/get?track_name=') && !/Beto|Ana/.test(u))"), 'asked for something else');
+    await b.until("$('lyrics').firstChild.textContent.startsWith('Linha dois')"); await sleep(400); await b.shot('lyrics-long');
+    await b.until("$('lyrics').firstChild.textContent === 'Linha três'"); await sleep(400); await b.shot('lyrics');
+    const [l, j] = JSON.parse(await b.ev("JSON.stringify([$('lyrics'), $('v-join')].map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.right, r.top, r.bottom]; }))"));
+    assert(l[1] <= j[0] && l[2] < j[3] && l[3] > j[2], 'not beside the button');
+    await b.ev("T.setPref('lyrics', false)"); await b.until("$('lyrics').hidden"); assert(await seen(a), 'turned off for the others'); await b.ev("T.setPref('lyrics', true)");
+    return `${Math.round(together / (together + apart) * 100)}% do tempo na mesma linha`;
   });
   await step('volume próprio, e silêncio para quem parou de ouvir', async () => {
     await b.ev("(() => { const r = [...$('mix-list').children].at(-1).querySelector('input'); r.value = 0.3; r.dispatchEvent(new Event('input')); })()");

@@ -1,11 +1,13 @@
 /* Keeps the app current with the releases on GitHub: looks now and then or when
    asked, says so as soon as there is one, downloads while nobody is streaming or
-   talking, and installs when the app closes. */
+   talking, and installs when the app quits, or by itself while only the icon by
+   the clock is showing and nobody is in a room. */
 const { app, ipcMain, nativeImage } = require('electron');
 
 const FIRST = 8000;
 const EVERY = 10 * 60000;
 const AFTER_CALL = 5000;
+const HIDDEN = Number(process.env.VOID_HIDDEN_WAIT) || 20000; // out of sight for this long, it may restart
 
 // A green dot over VOID's icon in the taskbar.
 function makeDot(size = 32) {
@@ -17,7 +19,7 @@ function makeDot(size = 32) {
   return nativeImage.createFromBitmap(pixels, { width: size, height: size });
 }
 
-module.exports = function updates({ window, toWindow, isBusy, whenFree }) {
+module.exports = function updates({ window, toWindow, isBusy, whenFree, hideNext }) {
   const testCopy = app.commandLine.hasSwitch('user-data-dir'); // must never install over the real one
   const testFeed = testCopy ? process.env.VOID_TRY_UPDATE : null; // a file like app-update.yml
   const status = { step: 'idle', version: null, percent: 0 }; // idle | looking | found | downloading | ready
@@ -31,7 +33,22 @@ module.exports = function updates({ window, toWindow, isBusy, whenFree }) {
     marked = mark;
     window.setOverlayIcon(mark ? dot : null, mark ? 'Saiu uma versão nova' : '');
   }
-  let updater = null, working = false;
+  let updater = null, working = false, settled = false, quiet = null;
+
+  function install(hidden) {
+    if (status.step !== 'ready') return;
+    if (testCopy) { app.wouldInstall = hidden ? 'hidden' : 'shown'; return; }
+    if (hidden) hideNext();
+    updater.quitAndInstall(true, true);
+  }
+  const canHide = () => status.step === 'ready' && settled && !isBusy() && !window.isDestroyed() && !window.isVisible();
+  function plan() {
+    clearTimeout(quiet);
+    if (canHide()) quiet = setTimeout(() => { if (canHide()) install(true); }, HIDDEN);
+  }
+  window.on('hide', plan);
+  window.on('show', plan);
+  ipcMain.handle('settled', (_e, on) => { settled = !!on; plan(); }); // in no room, and no file on its way
 
   // Resolves to what a person who asked should hear: latest, ready, failed or off.
   // During a call it only looks, which is a few bytes, and leaves the download for later.
@@ -48,6 +65,7 @@ module.exports = function updates({ window, toWindow, isBusy, whenFree }) {
       tell({ step: 'downloading', percent: 0 });
       await updater.downloadUpdate();
       tell({ step: 'ready' });
+      plan();
       return 'ready';
     } catch (e) { // offline, for example: the next look tries again
       console.warn('update', e.message);
@@ -59,7 +77,7 @@ module.exports = function updates({ window, toWindow, isBusy, whenFree }) {
   ipcMain.handle('version', () => app.getVersion());
   ipcMain.handle('update', () => status);
   ipcMain.handle('update-look', () => look(true));
-  ipcMain.handle('update-install', () => { if (status.step === 'ready' && !testCopy) updater.quitAndInstall(true, true); });
+  ipcMain.handle('update-install', () => install(false));
   if (testCopy ? !testFeed : !app.isPackaged) return;
 
   updater = require('electron-updater').autoUpdater;

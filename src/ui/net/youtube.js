@@ -72,7 +72,7 @@ export function mountPlayer(box) {
     frame.onload = () => { frame.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), HOME); };
     box.replaceChildren(frame);
   } else if (player.id !== now.id) {
-    Object.assign(player, { id: now.id, state: null, begun: false, at: 0, seen: Date.now(), jumped: Date.now() });
+    Object.assign(player, { id: now.id, state: null, begun: false, length: 0, author: '', at: 0, seen: Date.now(), jumped: Date.now() });
     order('loadVideoById', now.id, Math.floor(target() ?? 0));
   }
 }
@@ -85,6 +85,8 @@ addEventListener('message', ({ source, origin, data }) => {
   if (m.event === 'onError' && state.video) { refuse(); return; }
   const info = m.event === 'infoDelivery' || m.event === 'initialDelivery' ? m.info : null;
   if (!info || (info.videoData?.video_id && info.videoData.video_id !== player.id)) return; // the one before
+  if (info.duration > 0 && player.length !== info.duration) { player.length = info.duration; changed(); }
+  if (info.videoData?.author && player.author !== info.videoData.author) { player.author = info.videoData.author; changed(); }
   const before = player.state, expected = where();
   if (Number.isFinite(info.currentTime)) { player.at = info.currentTime; player.seen = Date.now(); }
   if (Number.isInteger(info.playerState)) player.state = info.playerState;
@@ -96,6 +98,12 @@ addEventListener('message', ({ source, origin, data }) => {
   const jumped = Math.abs(player.at - expected) > APART;
   if (state.video.playing !== isOn(player) || jumped) { state.video.playing = isOn(player); report(); }
 });
+
+// For the lyrics.
+export function videoNow() {
+  const now = video();
+  return now?.id && player?.id === now.id && player.length && player.author ? { title: now.title, author: player.author, length: player.length, place: where } : null;
+}
 
 /* ---------- mine ---------- */
 

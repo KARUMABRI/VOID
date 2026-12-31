@@ -3,8 +3,10 @@
 //
 //   nowplaying Spotify
 //
-// Writes a line of JSON whenever something changes. "ends" is when the song
-// will be over, in milliseconds since 1970, or 0 when Windows doesn't know. Reads "toggle", "next" or
+// Writes a line of JSON whenever something changes. "began" is when the song
+// would have started to be where it is now, in milliseconds since 1970; "at" is
+// where it stopped, when paused; and "length" how long it is, all in
+// milliseconds, or 0 when Windows doesn't know. Reads "toggle", "next" or
 // "previous", one per line, and exits when stdin closes.
 using System;
 using System.Diagnostics;
@@ -48,14 +50,14 @@ static class Program
         return b.Append('"').ToString();
     }
 
-    static long lastEnds;
-    static long Ends(Session s)
+    static long lastBegan;
+    static string Times(Session s, bool playing)
     {
         var t = s.GetTimelineProperties();
-        if (t.EndTime <= TimeSpan.Zero || t.EndTime < t.Position) return 0;
-        long ends = (long)(t.LastUpdatedTime.UtcDateTime - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc) + (t.EndTime - t.Position)).TotalMilliseconds;
-        if (Math.Abs(ends - lastEnds) > 400) lastEnds = ends; // it wavers a little
-        return lastEnds;
+        if (t.EndTime <= TimeSpan.Zero || t.EndTime < t.Position) return "\"began\":0,\"at\":0,\"length\":0";
+        long began = (long)(t.LastUpdatedTime.UtcDateTime - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc) - t.Position).TotalMilliseconds;
+        if (Math.Abs(began - lastBegan) > 400) lastBegan = began; // it wavers a little
+        return "\"began\":" + (playing ? lastBegan : 0) + ",\"at\":" + (playing ? 0 : (long)t.Position.TotalMilliseconds) + ",\"length\":" + (long)t.EndTime.TotalMilliseconds;
     }
 
     static string Look()
@@ -63,10 +65,10 @@ static class Program
         bool open = false;
         foreach (var p in Process.GetProcessesByName(app)) { open = true; p.Dispose(); }
         var s = open ? Find() : null;
-        if (s == null) return "{\"open\":" + (open ? "true" : "false") + ",\"playing\":false,\"ends\":0,\"title\":\"\",\"artist\":\"\"}";
+        if (s == null) return "{\"open\":" + (open ? "true" : "false") + ",\"playing\":false,\"began\":0,\"at\":0,\"length\":0,\"title\":\"\",\"artist\":\"\"}";
         var what = Wait(s.TryGetMediaPropertiesAsync());
         bool playing = s.GetPlaybackInfo().PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
-        return "{\"open\":true,\"playing\":" + (playing ? "true" : "false") + ",\"ends\":" + (playing ? Ends(s) : 0) + ",\"title\":" + Quote(what.Title) + ",\"artist\":" + Quote(what.Artist) + "}";
+        return "{\"open\":true,\"playing\":" + (playing ? "true" : "false") + "," + Times(s, playing) + ",\"title\":" + Quote(what.Title) + ",\"artist\":" + Quote(what.Artist) + "}";
     }
 
     static void Obey()

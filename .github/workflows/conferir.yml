@@ -66,11 +66,11 @@ jobs:
             if (-not (Get-Process VOID -ErrorAction SilentlyContinue)) { throw 'O app não abriu de novo sozinho.' }
             'Abriu de novo sozinho.'
           } else {
-            Start-Sleep 5
-            $app = Start-Process $exe -PassThru
-            Start-Sleep 10
-            if ($app.HasExited) { throw 'A versão nova não abriu.' }
-            'Abriu normalmente.'
+            # A partir da 2.5.8, ela volta sozinha para perto do relógio.
+            for ($i = 0; $i -lt 20 -and -not (Get-Process VOID -ErrorAction SilentlyContinue); $i++) { Start-Sleep 1 }
+            if (Get-Process VOID -ErrorAction SilentlyContinue) { Start-Sleep 5; 'Voltou sozinha em segundo plano.' } else { Start-Process $exe; Start-Sleep 10 }
+            if (-not (Get-Process VOID -ErrorAction SilentlyContinue)) { throw 'A versão nova não abriu.' }
+            'Aberta.'
           }
           Stop-Process -Name VOID -Force
           exit 0

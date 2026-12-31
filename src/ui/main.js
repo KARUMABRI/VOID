@@ -10,6 +10,7 @@ import './views/door.js';
 import './views/voice.js';
 import './views/mixer.js';
 import './views/music.js';
+import './views/lyrics.js';
 import './views/falling.js';
 import './views/friends.js';
 import './views/group.js';

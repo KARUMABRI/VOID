@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: void-file: https://static.klipy.com https://static1.klipy.com https://static2.klipy.com; media-src 'self' blob: mediastream: https://static.klipy.com https://static1.klipy.com https://static2.klipy.com; frame-src https://www.youtube-nocookie.com; connect-src 'self' https://open.spotify.com/oembed https://www.youtube.com/oembed https://0.peerjs.com wss://0.peerjs.com https://api.klipy.com; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: void-file: https://static.klipy.com https://static1.klipy.com https://static2.klipy.com; media-src 'self' blob: mediastream: https://static.klipy.com https://static1.klipy.com https://static2.klipy.com; frame-src https://www.youtube-nocookie.com; connect-src 'self' https://open.spotify.com/oembed https://www.youtube.com/oembed https://lrclib.net https://0.peerjs.com wss://0.peerjs.com https://api.klipy.com; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'">
 <title>VOID</title>
 <link rel="icon" href="logo.svg">
 <link rel="stylesheet" href="style.css">
@@ -84,6 +84,7 @@
   <div id="m-controls"><button id="m-before" class="icon-button" title="Anterior" aria-label="Anterior"><svg class="icon"><use href="#i-before"/></svg></button><button id="m-toggle" class="icon-button primary"></button><button id="m-after" class="icon-button" title="Próxima" aria-label="Próxima"><svg class="icon"><use href="#i-next"/></svg></button></div>
   <div id="m-volume"></div>
   <button id="m-open">Abrir o Spotify</button>
+  <label class="lyrics-switch"><span>Mostrar a letra<small></small></span><input type="checkbox" class="switch"></label>
   <div id="m-queue"></div>
   <p id="m-who" class="hint"></p>
 </div>
@@ -91,6 +92,7 @@
   <div class="playing"><b id="yt-title"></b></div>
   <div id="yt-controls" class="controls"><button id="yt-toggle" class="icon-button primary"></button><button id="yt-after" class="icon-button" title="Próximo" aria-label="Próximo"><svg class="icon"><use href="#i-next"/></svg></button></div>
   <label id="yt-sound">Volume para você <span><input type="range" id="yt-volume" min="0" max="100" step="1"><span id="yt-percent"></span></span></label>
+  <label class="lyrics-switch"><span>Mostrar a letra<small></small></span><input type="checkbox" class="switch"></label>
   <div id="yt-queue"></div>
   <p id="yt-who" class="hint"></p>
 </div>
@@ -137,6 +139,7 @@
         <div id="stage"></div>
         <footer class="bar-bottom">
           <div id="mini"></div>
+          <div id="lyrics" hidden></div>
           <span id="status" role="status"></span>
           <button id="v-join" title="Conversar por voz com quem está na sala">Entrar na voz</button>
           <button id="music" class="icon-button source" hidden><svg class="icon"><use href="#i-spotify"/></svg></button>

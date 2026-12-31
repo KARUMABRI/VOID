@@ -39,6 +39,7 @@ contextBridge.exposeInMainWorld('desktop', {
   onMuteKey: (fn) => ipcRenderer.on('mute-key', () => fn()),
   usage: () => ipcRenderer.invoke('usage'),
   busy: (on) => ipcRenderer.invoke('busy', on),
+  settled: (on) => ipcRenderer.invoke('settled', on),
   version: () => ipcRenderer.invoke('version'),
   lookForUpdate: () => ipcRenderer.invoke('update-look'),
   installUpdate: () => ipcRenderer.invoke('update-install'),

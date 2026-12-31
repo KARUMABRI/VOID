@@ -45,7 +45,7 @@ scenario('atualização', async ({ step, open }) => {
     await a.click('#update');
     await a.until("parseInt($('update-label').textContent) > 20"); await a.shot('update-downloading');
     const seen = await a.ev("$('update-label').textContent");
-    await says('A versão 99.0.0 está pronta'); await sleep(500); await a.shot('update-ready');
+    await says("A versão 99.0.0 está pronta"); await sleep(500); await a.shot('update-ready');
     assert(await a.ev("$('update-label').textContent") === 'Reiniciar para atualizar', 'button did not change');
     return seen;
   });

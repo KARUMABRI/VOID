@@ -20,6 +20,8 @@ App para Windows que mostra a tela e o som do PC para os amigos, com conexão di
 - Envio de arquivos direto para um amigo, conferidos por SHA-256 na chegada
 - Teste da conexão direta e pedido de caminho ao roteador (UPnP), que dá para desligar em Ajustes
 - Relatório de desempenho e conexão para pedir ajuda, sem nomes, códigos nem endereços
+- Letra da música que toca na call, linha por linha, ao lado de **Sair da voz** (vem do [LRCLIB](https://lrclib.net), que recebe só o nome, o artista e a duração da música)
+- Continua rodando perto do relógio quando a janela é fechada; para sair de vez, botão direito no ícone e **Fechar**
 - Atualização automática
 
 ## Baixar
@@ -49,7 +51,7 @@ npm version 2.3.1 -m "VOID %s"
 git push --follow-tags
 ```
 
-O GitHub monta o instalador, faz uma busca real de GIFs (se houver a chave), testa a instalação por cima da versão anterior e publica. Quem tem o VOID recebe a versão nova em até dez minutos com o app aberto, com um som e um sinal verde no botão de atualizar e no ícone da barra de tarefas, e ela entra quando o app fecha. O botão no topo do app procura na hora.
+O GitHub monta o instalador, faz uma busca real de GIFs (se houver a chave), testa a instalação por cima da versão anterior e publica. Quem tem o VOID recebe a versão nova em até dez minutos com o app aberto, com um som e um sinal verde no botão de atualizar e no ícone da barra de tarefas, e ela entra quando a janela é fechada fora de uma sala. O botão no topo do app procura na hora.
 
 ### Busca de GIFs
 

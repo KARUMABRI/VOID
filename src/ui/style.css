@@ -205,6 +205,14 @@ input.switch:checked:active::before { translate: 14px 0; }
 
 /* ---------- room ---------- */
 #room { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+#lyrics { flex: 1 1 0; min-width: 0; max-height: 40px; overflow: hidden; padding-left: 4px; line-height: 20px; } /* two rows: a long line takes both */
+#lyrics > * { display: block; overflow: hidden; }
+#lyrics b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+#lyrics span { color: var(--dim); font-size: 13.5px; white-space: nowrap; text-overflow: ellipsis; }
+#lyrics:not([hidden]) + #status { flex: 0 1 auto; }
+.menu .lyrics-switch { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--text); }
+.lyrics-switch > span { display: grid; }
+.lyrics-switch small { color: var(--dim); }
 .bar-top, .bar-bottom { display: flex; align-items: center; gap: 10px; padding: 6px 16px 12px; }
 .bar-bottom { padding: 12px 16px 14px; }
 #copy, #copy-me { display: flex; align-items: center; gap: 9px; }

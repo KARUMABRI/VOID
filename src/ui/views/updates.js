@@ -2,11 +2,13 @@
 import { $ } from '../util.js';
 import { state, changed, onRender } from '../state.js';
 import { members } from '../net/contact.js';
+import { transfers } from '../net/files.js';
 import { toast, VOID } from './toasts.js';
 import { chime } from './sounds.js';
 
 const streaming = () => !!state.share || [...members.values()].some((c) => c.wanted || (state.voice && c.voice));
-let version = '', update = { step: 'idle' }, told = false, busy = false;
+let version = '', update = { step: 'idle' }, told = false, busy = false, settled = false;
+const resting = () => !state.room && ![...transfers.values()].some((x) => ['connecting', 'active'].includes(x.state));
 
 function drawButton() {
   const { step, percent } = update;
@@ -24,10 +26,11 @@ function drawButton() {
 
 onRender(() => {
   if (busy !== streaming()) { busy = !busy; window.desktop.busy(busy); }
+  if (settled !== resting()) { settled = !settled; window.desktop.settled(settled); }
   drawButton();
   if (update.step !== 'ready' || told || busy) return; // not on top of someone's screen
   told = true;
-  toast(VOID, `A versão ${update.version} está pronta e entra quando você fechar o app.`, {
+  toast(VOID, `A versão ${update.version} está pronta. Ela entra sozinha quando você fechar a janela fora de uma sala.`, {
     key: 'update', seconds: 86400, actions: [['Depois'], ['Reiniciar agora', window.desktop.installUpdate, 'primary']],
   });
 });

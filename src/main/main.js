@@ -19,11 +19,22 @@ app.setAppUserModelId('app.telinha.desktop'); // names our notifications
 
 const tool = (exe) => (app.isPackaged ? path.join(process.resourcesPath, exe) : path.join(__dirname, '..', '..', 'bin', exe));
 
+// Set just before an update that arrives in the background, so it stays there.
+const QUIET = () => path.join(app.getPath('userData'), 'voltar-escondido');
+function comesBackQuietly() {
+  try {
+    const recent = Date.now() - fs.statSync(QUIET()).mtimeMs < 10 * 60000;
+    fs.rmSync(QUIET());
+    return recent;
+  } catch { return false; }
+}
+
 function createWindow() {
   const window = new BrowserWindow({
     width: 1220, height: 780, minWidth: 760, minHeight: 540,
     backgroundColor: COLORS.background,
     title: 'VOID',
+    show: !comesBackQuietly(),
     titleBarStyle: 'hidden',
     titleBarOverlay: { color: COLORS.overlay, symbolColor: COLORS.symbols, height: 44 },
     webPreferences: {
@@ -105,7 +116,8 @@ else app.whenReady().then(() => {
   require('./games')(context);
   require('./usage')(context);
   require('./router')(app);
-  require('./updates')({ ...context, isBusy, whenFree });
+  require('./tray')({ window, show, isBusy });
+  require('./updates')({ ...context, isBusy, whenFree, hideNext: () => fs.writeFileSync(QUIET(), '') });
 
   app.on('second-instance', () => show(window));
   app.on('window-all-closed', () => { music.stop(); audio.stop(); app.quit(); });
